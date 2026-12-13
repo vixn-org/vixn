@@ -1,4 +1,6 @@
 import Link from "next/link";
+import ViewCount from "@/components/public/view-count";
+import ModelComments from "@/components/public/model-comments";
 import type { Metadata } from "next";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
@@ -418,6 +420,7 @@ export default async function ModelVideoPage({ params }: Props) {
                     <h1 className="text-xl font-black text-white leading-tight">
                       {videoTitle}
                     </h1>
+                    <ViewCount k={currentVideo._id ? String(currentVideo._id) : null} className="pt-1" />
                     {currentVideo.alt && (
                       <p className="text-xs text-slate-400 leading-relaxed pt-1">
                         {currentVideo.alt}
@@ -652,6 +655,7 @@ export default async function ModelVideoPage({ params }: Props) {
               videos={otherModelVideos as any}
               currentModelName={model.name}
             />
+            <ModelComments modelId={String(model._id)} modelName={model.name} />
           </div>
         </main>
         <PublicFooter />

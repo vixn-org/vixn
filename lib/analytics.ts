@@ -10,6 +10,7 @@ import connectDB from "@/lib/db";
  *                        Auto-deleted by TTL (high-cardinality dims sooner).
  *  - analytics_visitors  one doc per (day, visitor-hash) to count uniques. TTL 2 days.
  *  - analytics_live      one doc per active visitor. TTL 5 minutes -> "live now".
+ *  - page_views          one counter doc per model page (unique views, kept forever).
  *
  * Visitor identity = sha256(secret + day + ip + user-agent), truncated. It rotates
  * daily and can't be reversed, so no personal data or cookie banner is needed.
@@ -72,7 +73,7 @@ export function countryFromHeaders(h: Headers): string {
   return /^[A-Za-z]{2}$/.test(c) ? c.toUpperCase() : "XX";
 }
 
-function clientIp(h: Headers): string {
+export function clientIp(h: Headers): string {
   return (
     h.get("x-nf-client-connection-ip") ||
     h.get("cf-connecting-ip") ||
@@ -158,14 +159,71 @@ export function hitFromRequest(req: Request, body: { p?: unknown; r?: unknown },
   };
 }
 
+function visitorHash(hit: Pick<HitInput, "ip" | "ua">, day: string): string {
+  return createHash("sha256").update(`${SALT}|${day}|${hit.ip}|${hit.ua}`).digest("hex").slice(0, 20);
+}
+
+// ─── Unique page views (model profile, hubs, single photo/video) ───
+//
+// Counters: page_views { _id: key, v: count } — one tiny doc per page, no event log.
+// Uniqueness: the key is pushed onto the visitor's daily doc in analytics_visitors
+// (already written for analytics, TTL 2 days), so dedupe costs no extra documents.
+// A view = one unique visitor per page per day, bots excluded.
+
+/** <modelId> | <modelId>:p (photos hub) | <modelId>:v (videos hub) | <mediaId> */
+export const VIEW_KEY_RE = /^[a-f0-9]{24}(:[pv])?$/;
+const MAX_KEYS_PER_VISITOR_DAY = 300;
+
+export async function recordUniqueView(
+  hit: HitInput,
+  key: string,
+): Promise<{ views: number; visitorNew: boolean }> {
+  await connectDB();
+  await ensureIndexes().catch(() => undefined);
+  const now = new Date();
+  const { day } = dayAndHour(now);
+  const visitors = db().collection<{ _id: string }>("analytics_visitors");
+  const views = db().collection<{ _id: string; v?: number }>("page_views");
+
+  let isNewView = false;
+  let visitorNew = false;
+  try {
+    // Matches only if this visitor hasn't seen `key` today; inserts on first visit of the day.
+    const r = await visitors.updateOne(
+      { _id: `${day}|${visitorHash(hit, day)}`, k: { $ne: key } } as mongo.Filter<{ _id: string }>,
+      {
+        $push: { k: { $each: [key], $slice: -MAX_KEYS_PER_VISITOR_DAY } },
+        $setOnInsert: { expireAt: new Date(now.getTime() + 2 * 86_400_000) },
+      } as mongo.UpdateFilter<{ _id: string }>,
+      { upsert: true },
+    );
+    visitorNew = r.upsertedCount > 0;
+    isNewView = visitorNew || r.modifiedCount > 0;
+  } catch (e) {
+    // Duplicate _id = doc exists and already holds `key` -> repeat view today.
+    if ((e as { code?: number }).code !== 11000) throw e;
+  }
+
+  if (isNewView) {
+    const doc = await views.findOneAndUpdate(
+      { _id: key },
+      { $inc: { v: 1 } },
+      { upsert: true, returnDocument: "after", projection: { v: 1 } },
+    );
+    return { views: doc?.v ?? 1, visitorNew };
+  }
+  const doc = await views.findOne({ _id: key }, { projection: { v: 1 } });
+  return { views: doc?.v ?? 0, visitorNew };
+}
+
 /** Record one page view: ~3 round trips, all upserts/increments. */
-export async function recordHit(hit: HitInput): Promise<void> {
+export async function recordHit(hit: HitInput, opts: { visitorNew?: boolean } = {}): Promise<void> {
   await connectDB();
   await ensureIndexes().catch(() => undefined);
 
   const now = new Date();
   const { day, hour } = dayAndHour(now);
-  const visitor = createHash("sha256").update(`${SALT}|${day}|${hit.ip}|${hit.ua}`).digest("hex").slice(0, 20);
+  const visitor = visitorHash(hit, day);
   const device = deviceFromUa(hit.ua);
   const expire = (type: string) => new Date(now.getTime() + (RETENTION_DAYS[type] ?? 90) * 86_400_000);
 
@@ -190,14 +248,17 @@ export async function recordHit(hit: HitInput): Promise<void> {
 
   const [, firstVisitToday] = await Promise.all([
     stats.bulkWrite(ops, { ordered: false }),
-    db()
-      .collection<{ _id: string }>("analytics_visitors")
-      .updateOne(
-        { _id: `${day}|${visitor}` },
-        { $setOnInsert: { expireAt: new Date(now.getTime() + 2 * 86_400_000) } },
-        { upsert: true },
-      )
-      .then((r) => r.upsertedCount > 0),
+    // When a unique-view write already upserted the visitor doc, reuse its answer.
+    opts.visitorNew !== undefined
+      ? opts.visitorNew
+      : db()
+          .collection<{ _id: string }>("analytics_visitors")
+          .updateOne(
+            { _id: `${day}|${visitor}` },
+            { $setOnInsert: { expireAt: new Date(now.getTime() + 2 * 86_400_000) } },
+            { upsert: true },
+          )
+          .then((r) => r.upsertedCount > 0),
     db()
       .collection<{ _id: string }>("analytics_live")
       .updateOne(

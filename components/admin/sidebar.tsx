@@ -16,6 +16,7 @@ import {
 import {
   LayoutDashboard,
   Activity,
+  MessageSquare,
   Users,
   LogOut,
   ChevronLeft,
@@ -40,6 +41,12 @@ const allNavItems = [
     title: "Analytics",
     href: "/admin/analytics",
     icon: Activity,
+    adminOnly: true,
+  },
+  {
+    title: "Comments & Views",
+    href: "/admin/comments",
+    icon: MessageSquare,
     adminOnly: true,
   },
   {

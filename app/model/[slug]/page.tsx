@@ -1,4 +1,6 @@
 import Link from "next/link";
+import ViewCount from "@/components/public/view-count";
+import ModelComments from "@/components/public/model-comments";
 import type { Metadata } from "next";
 import connectDBForParams from "@/lib/db";
 import Model, { type IMediaItem } from "@/lib/models/model";
@@ -354,6 +356,7 @@ export default async function ModelPage({ params }: Props) {
                       <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
                         {model.name}
                       </h1>
+                      <ViewCount k={String(model._id)} className="px-3 py-1 rounded-full bg-white/[0.06]" />
                       {model.cornerstone && (
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 shadow-sm border-none">
                           <EmojiEventsRoundedIcon sx={{ fontSize: 15, color: "#fbbf24" }} />
@@ -664,6 +667,9 @@ export default async function ModelPage({ params }: Props) {
               </section>
             )}
           </article>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+            <ModelComments modelId={String(model._id)} modelName={model.name} />
+          </div>
         </main>
         <PublicFooter />
       </div>
