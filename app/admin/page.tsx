@@ -89,15 +89,18 @@ export default function AdminDashboard() {
       });
       const data = await res.json();
       if (res.ok) {
-        const gInfo =
-          data.google?.succeeded !== undefined
-            ? ` • Google: ${data.google.succeeded} queued`
-            : "";
-        const inInfo = data.indexNow?.status
-          ? ` • IndexNow: ${data.indexNow.status} (Accepted)`
-          : "";
+        const engines: { engine: string; ok: boolean; message: string }[] = data.engines || [];
+        const allOk = engines.length > 0 && engines.every((e) => e.ok);
+        const engineInfo = engines
+          .map((e) => ` • ${e.engine}: ${e.message} ${e.ok ? "✓" : "✗"}`)
+          .join("");
+        const count = Number(data.urlCount || 0).toLocaleString();
         setPingMessage(
-          `Success: ${data.urlCount || 0} URLs dispatched to search engines${gInfo}${inInfo}`
+          allOk
+            ? `Success: ${count} indexable URLs submitted${engineInfo}`
+            : engines.length === 0
+              ? "Problem: no indexable URLs found to submit"
+              : `Problem: ${count} URLs, not all engines accepted${engineInfo}`,
         );
       } else {
         setPingMessage(`Error: ${data.error || "Failed to trigger indexing"}`);
@@ -390,7 +393,7 @@ export default function AdminDashboard() {
               </Typography>
 
               <Typography variant="body2" sx={{ color: isDark ? "#94a3b8" : "#64748b", mt: 0.25, fontSize: "0.8rem" }}>
-                Multi-chunk sitemap indexes with instant IndexNow (Bing/Yandex) pings and dynamic tag route indexing.
+                Sends every indexable page in your sitemap to Bing, Yandex and other IndexNow engines. Google picks up the sitemap via Search Console.
               </Typography>
 
               {/* Sitemap Links */}
@@ -398,7 +401,7 @@ export default function AdminDashboard() {
                 {[
                   { label: "/sitemap.xml", href: "/sitemap.xml" },
                   { label: "/sitemaps/models-1", href: "/sitemaps/models-1" },
-                  { label: "/sitemaps/tags", href: "/sitemaps/tags" },
+                  { label: "/sitemaps/tags-1", href: "/sitemaps/tags-1" },
                   { label: "/tag", href: "/tag" },
                 ].map((item) => (
                   <Chip

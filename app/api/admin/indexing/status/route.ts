@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
 import BlogPost from "@/lib/models/blog";
+import { INDEXNOW_KEY } from "@/lib/indexing";
 
 export async function GET() {
   try {
@@ -42,7 +43,7 @@ export async function GET() {
     const photoChunks = Math.max(1, Math.ceil(photosCount / CHUNK_SIZE));
     const blogChunks = Math.max(1, Math.ceil(totalBlogs / CHUNK_SIZE));
 
-    const indexNowConfigured = !!process.env.INDEXNOW_KEY;
+    const indexNowConfigured = true;
 
     return NextResponse.json({
       content: {
@@ -69,7 +70,7 @@ export async function GET() {
       indexing: {
         indexNowConfigured,
         indexNowKey: indexNowConfigured
-          ? process.env.INDEXNOW_KEY!.slice(0, 8) + "..."
+          ? INDEXNOW_KEY.slice(0, 8) + "..."
           : null,
       },
       timestamp: new Date().toISOString(),

@@ -196,15 +196,19 @@ export async function PUT(
 
     // Trigger auto-indexing pipeline for published models (non-blocking)
     if (model.status === "published") {
-      const affectedUrls = buildModelAffectedUrls(model.slug);
-      triggerIndexingPipeline(affectedUrls).catch(console.error);
+      // Runs after the response, so serverless keeps it alive until it finishes.
+      const media = (model.media || []) as { type?: string }[];
+      const affectedUrls = buildModelAffectedUrls(model.slug, {
+        photos: media.some((m) => m.type === "photo"),
+        videos: media.some((m) => m.type === "video"),
+      });
+      after(() => triggerIndexingPipeline(affectedUrls).catch(console.error));
 
       try {
         revalidatePath("/sitemap.xml");
         revalidatePath("/sitemaps/models-1");
         revalidatePath("/sitemaps/videos-1");
-        revalidatePath("/sitemaps/photos-1");
-        revalidatePath("/sitemaps/tags-1");
+                revalidatePath("/sitemaps/tags-1");
         revalidatePath("/sitemaps/tags");
       } catch (_) {
         // Non-critical

@@ -1,194 +1,135 @@
 /**
- * Automated SEO Indexing & Crawl Pipeline
+ * IndexNow push (Bing, Yandex, and everything they share with: DuckDuckGo/Yahoo via
+ * Bing, Naver, Seznam, Yep). Google does not support IndexNow and retired its sitemap
+ * ping; Google discovers pages through the sitemap submitted in Search Console.
  *
- * 1. Google Indexing API: Instant real-time crawl dispatch (requires GOOGLE_CLIENT_EMAIL & GOOGLE_PRIVATE_KEY)
- * 2. IndexNow Protocol: Instant push to Bing, Yandex, Naver, Seznam (requires INDEXNOW_KEY)
- * 3. Google Sitemap Ping: Direct ping notification to search engine crawler
+ * The key is public by design: search engines verify it by fetching
+ * https://<host>/<key>.txt (served from /public). This key is verified for vixn.fun.
  */
 
-import { google } from "googleapis";
-import { SITE_URL } from "@/lib/site";
+import { SITE_HOST, SITE_URL } from "@/lib/site";
 
-const INDEXNOW_KEY = process.env.INDEXNOW_KEY || "a56dd7571fdf49c294154aaaec83acb0";
+export const INDEXNOW_KEY = "a56dd7571fdf49c294154aaaec83acb0";
 
-// ── Google Indexing API ─────────────────────────────────────────────
-export async function notifyGoogleIndex(
-  url: string,
-  type: "URL_UPDATED" | "URL_DELETED" = "URL_UPDATED"
-): Promise<{ success: boolean; data?: any; error?: string }> {
-  const clientEmail = process.env.GOOGLE_CLIENT_EMAIL;
-  const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+/** Protocol limit per request. */
+const BATCH_SIZE = 10_000;
 
-  if (!clientEmail || !privateKey) {
-    return {
-      success: false,
-      error: "Google Service Account not configured (GOOGLE_CLIENT_EMAIL / GOOGLE_PRIVATE_KEY missing)",
-    };
-  }
+/**
+ * Each engine shares submissions with all other IndexNow engines; we send to two
+ * directly so one engine being down or slow never loses a push.
+ */
+const ENGINES = [
+  { name: "Bing", endpoint: "https://www.bing.com/indexnow" },
+  { name: "Yandex", endpoint: "https://yandex.com/indexnow" },
+] as const;
 
-  try {
-    const auth = new google.auth.GoogleAuth({
-      credentials: {
-        client_email: clientEmail,
-        private_key: privateKey,
-      },
-      scopes: ["https://www.googleapis.com/auth/indexing"],
-    });
-
-    const indexing = google.indexing({ version: "v3", auth });
-    const response = await indexing.urlNotifications.publish({
-      requestBody: {
-        url,
-        type,
-      },
-    });
-
-    console.log(`[Google Indexing API] Success for ${url}:`, response.data);
-    return { success: true, data: response.data };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    console.error(`[Google Indexing API] Error for ${url}:`, msg);
-    return { success: false, error: msg };
-  }
-}
-
-// ── IndexNow Protocol (Bing / Yandex / Naver / Seznam) ───────────────
-export async function notifyIndexNow(urls: string[]): Promise<{
-  success: boolean;
+export type EngineResult = {
+  engine: string;
+  ok: boolean;
   status?: number;
-  error?: string;
-}> {
-  if (!INDEXNOW_KEY || urls.length === 0) {
-    return { success: false, error: "IndexNow key not configured or no URLs" };
-  }
+  message: string;
+};
 
-  try {
-    // Derive host from the first URL or canonical SITE_URL
-    const firstUrl = urls[0];
-    const host = firstUrl ? new URL(firstUrl).host : new URL(SITE_URL).host;
+export type IndexingResult = {
+  submitted: number;
+  skipped: number;
+  ok: boolean;
+  engines: EngineResult[];
+};
 
-    const response = await fetch("https://api.indexnow.org/indexnow", {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        host,
-        key: INDEXNOW_KEY,
-        keyLocation: `https://${host}/${INDEXNOW_KEY}.txt`,
-        urlList: urls.slice(0, 10000), // IndexNow batch limit
-      }),
-    });
-
-    console.log(
-      `[IndexNow] Submitted ${urls.length} URLs to IndexNow (host: ${host}) — status: ${response.status}`
-    );
-    return {
-      success: response.status >= 200 && response.status < 300,
-      status: response.status,
-    };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    console.error("[IndexNow] Error:", msg);
-    return { success: false, error: msg };
+function describeStatus(status: number): string {
+  switch (status) {
+    case 200:
+      return "Accepted";
+    case 202:
+      return "Accepted (key check pending)";
+    case 400:
+      return "Rejected: bad request";
+    case 403:
+      return "Rejected: key not valid for this site";
+    case 422:
+      return "Rejected: URLs don't match the site or key";
+    case 429:
+      return "Rate limited: too many submissions, try again later";
+    default:
+      return status >= 500 ? `Engine error (${status}), try again later` : `Unexpected response (${status})`;
   }
 }
 
-// ── Google Sitemap Ping ─────────────────────────────────────────────
-export async function pingGoogleSitemap(): Promise<{
-  success: boolean;
-  status?: number;
-  error?: string;
-}> {
+/** Keep only absolute https URLs on our own host (anything else makes engines reject the whole batch). */
+export function ownUrlsOnly(urls: string[]): string[] {
+  const out = new Set<string>();
+  for (const raw of urls) {
+    try {
+      const u = new URL(raw);
+      if (u.host === SITE_HOST && /^https?:$/.test(u.protocol)) out.add(u.toString());
+    } catch {
+      /* ignore malformed */
+    }
+  }
+  return Array.from(out);
+}
+
+async function submitToEngine(
+  engine: (typeof ENGINES)[number],
+  urls: string[],
+): Promise<EngineResult> {
+  let lastStatus: number | undefined;
   try {
-    const sitemapUrl = `${SITE_URL}/sitemap.xml`;
-    const pingUrl = `https://www.google.com/ping?sitemap=${encodeURIComponent(sitemapUrl)}`;
-
-    const response = await fetch(pingUrl, { method: "GET" });
-
-    console.log(
-      `[Google Sitemap Ping] Pinged ${sitemapUrl} — status: ${response.status}`
-    );
+    for (let i = 0; i < urls.length; i += BATCH_SIZE) {
+      const res = await fetch(engine.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          host: new URL(SITE_URL).hostname,
+          key: INDEXNOW_KEY,
+          keyLocation: `${SITE_URL}/${INDEXNOW_KEY}.txt`,
+          urlList: urls.slice(i, i + BATCH_SIZE),
+        }),
+        signal: AbortSignal.timeout(20_000),
+        cache: "no-store",
+      });
+      lastStatus = res.status;
+      if (res.status !== 200 && res.status !== 202) {
+        return { engine: engine.name, ok: false, status: res.status, message: describeStatus(res.status) };
+      }
+    }
+    return { engine: engine.name, ok: true, status: lastStatus, message: describeStatus(lastStatus ?? 200) };
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === "TimeoutError";
     return {
-      success: response.status >= 200 && response.status < 300,
-      status: response.status,
+      engine: engine.name,
+      ok: false,
+      status: lastStatus,
+      message: timedOut ? "No response (timed out), try again later" : "Could not reach engine",
     };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    console.error("[Google Sitemap Ping] Error:", msg);
-    return { success: false, error: msg };
   }
 }
 
-// ── Unified Automated Indexing Trigger ──────────────────────────────
-export async function autoIndexUrls(urls: string[]): Promise<{
-  google: { attempted: number; succeeded: number };
-  indexNow: { success: boolean; status?: number; error?: string };
-  googlePing: { success: boolean; status?: number; error?: string };
-}> {
-  if (!urls || urls.length === 0) {
-    return {
-      google: { attempted: 0, succeeded: 0 },
-      indexNow: { success: false, error: "No URLs provided" },
-      googlePing: { success: false, error: "No URLs provided" },
-    };
+export async function autoIndexUrls(urls: string[]): Promise<IndexingResult> {
+  const clean = ownUrlsOnly(urls || []);
+  const skipped = (urls?.length || 0) - clean.length;
+  if (clean.length === 0) {
+    return { submitted: 0, skipped, ok: false, engines: [] };
   }
 
-  // Google Indexing API for each unique URL (up to 200/day limit)
-  const googleResults = await Promise.allSettled(
-    urls.slice(0, 100).map((url) => notifyGoogleIndex(url, "URL_UPDATED"))
-  );
-  const googleSucceeded = googleResults.filter(
-    (r) => r.status === "fulfilled" && r.value.success
-  ).length;
-
-  // IndexNow batch + Sitemap ping
-  const [indexNowRes, pingRes] = await Promise.allSettled([
-    notifyIndexNow(urls),
-    pingGoogleSitemap(),
-  ]);
-
-  return {
-    google: {
-      attempted: Math.min(urls.length, 100),
-      succeeded: googleSucceeded,
-    },
-    indexNow:
-      indexNowRes.status === "fulfilled"
-        ? indexNowRes.value
-        : { success: false, error: String(indexNowRes.reason) },
-    googlePing:
-      pingRes.status === "fulfilled"
-        ? pingRes.value
-        : { success: false, error: String(pingRes.reason) },
-  };
+  const engines = await Promise.all(ENGINES.map((e) => submitToEngine(e, clean)));
+  if (engines.some((e) => !e.ok)) {
+    console.error("[IndexNow]", JSON.stringify(engines));
+  }
+  return { submitted: clean.length, skipped, ok: engines.some((e) => e.ok), engines };
 }
 
 export const triggerIndexingPipeline = autoIndexUrls;
 
-// ── Helper: build all affected URLs for a model ──────────────────────
-export function buildModelAffectedUrls(
-  slug: string,
-  tags: string[] = [],
-  mediaSlugs: { type: "photo" | "video"; slug: string }[] = []
-): string[] {
-  const urls = [
-    `${SITE_URL}/model/${slug}`,
-    `${SITE_URL}/model/${slug}/videos`,
-    `${SITE_URL}/model/${slug}/photos`,
-  ];
-
-  // Add individual media URLs
-  mediaSlugs.forEach((m) => {
-    urls.push(`${SITE_URL}/model/${slug}/${m.type}/${m.slug}`);
-  });
-
-  // Add associated tag hub URLs
-  tags.forEach((t) => {
-    if (!t) return;
-    const cleanTag = t.toLowerCase().replace(/[^\w\s-]/g, "").replace(/[\s_]+/g, "-").replace(/^-+|-+$/g, "").trim();
-    if (cleanTag) {
-      urls.push(`${SITE_URL}/tag/${cleanTag}`);
-    }
-  });
-
-  return Array.from(new Set(urls));
+/**
+ * URLs worth re-crawling after a single model changes: its profile and media hubs.
+ * (Tag and individual media pages are picked up from the sitemap; pushing them on
+ * every save would spam engines with mostly-unchanged pages.)
+ */
+export function buildModelAffectedUrls(slug: string, opts: { photos?: boolean; videos?: boolean } = {}): string[] {
+  const urls = [`${SITE_URL}/model/${slug}`];
+  if (opts.photos !== false) urls.push(`${SITE_URL}/model/${slug}/photos`);
+  if (opts.videos !== false) urls.push(`${SITE_URL}/model/${slug}/videos`);
+  return urls;
 }
