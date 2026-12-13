@@ -18,25 +18,20 @@ import ExploreOtherModelsPhotos from "@/components/public/explore-other-models-p
 import PhotoNavigationShortcuts from "@/components/public/photo-navigation-shortcuts";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
 import PublicFooter from "@/components/public/footer";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, ChevronLeftRounded as ChevronLeftRoundedIcon, ArrowBackRounded as ArrowBackRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, OpenInNewRounded as OpenInNewRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, FileDownloadRounded as FileDownloadRoundedIcon, HighQualityRounded as HighQualityRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon } from "@/components/public/icons";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
-import LocalOfferRoundedIcon from "@mui/icons-material/LocalOfferRounded";
-import FileDownloadRoundedIcon from "@mui/icons-material/FileDownloadRounded";
-import HighQualityRoundedIcon from "@mui/icons-material/HighQualityRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 
 interface Props {
   params: Promise<{ slug: string; mediaId: string }>;
 }
 
 export const revalidate = 3600;
+
+/** ISR on first visit: thousands of media pages are rendered once, then cached. */
+export async function generateStaticParams() {
+  return [];
+}
+
 
 function findPhotoIndex(photos: any[], param: string): number {
   if (!photos || photos.length === 0) return -1;
@@ -569,10 +564,11 @@ export default async function ModelPhotoPage({ params }: Props) {
                           className="relative aspect-4/5 rounded-md overflow-hidden bg-[#0e1424] shadow-xl group-hover:shadow-2xl group-hover:scale-[1.02] transition-all duration-300 block"
                         >
                           <img
-                            src={photo.url}
+                            src={photo.thumbnail || photo.url}
                             alt={photo.alt || `${model.name} photo`}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             loading="lazy"
+                decoding="async"
                           />
                         </Link>
 

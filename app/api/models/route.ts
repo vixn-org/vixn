@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateModelContent } from "@/lib/revalidate";
 import { revalidatePath } from "next/cache";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
@@ -253,6 +254,7 @@ export async function POST(request: Request) {
     }
 
     const model = await Model.create(body);
+    revalidateModelContent(model.slug);
 
     // Trigger auto-indexing pipeline for published models (non-blocking)
     if (model.status === "published") {

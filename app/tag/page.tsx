@@ -3,13 +3,10 @@ import Link from "next/link";
 import HeaderSearch from "@/components/public/header-search";
 import PublicFooter from "@/components/public/footer";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
-import { getUniqueSitemapTags } from "@/lib/sitemap-tags";
+import { getAllTags, MIN_LISTED_TAG_MODELS } from "@/lib/sitemap-tags";
 import { SITE_URL, SITE_NAME } from "@/lib/seo";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, WhatshotRounded as WhatshotRoundedIcon } from "@/components/public/icons";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import LocalOfferRoundedIcon from "@mui/icons-material/LocalOfferRounded";
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
 
 export const revalidate = 3600;
 
@@ -39,7 +36,9 @@ export const metadata: Metadata = {
 };
 
 export default async function TagsPage() {
-  const tags = await getUniqueSitemapTags();
+  // List only tags shared by several models (most-used first). Linking thousands of
+  // single-model keyword pages made this page 6.7 MB and diluted internal link equity.
+  const tags = (await getAllTags()).filter((t) => t.count >= MIN_LISTED_TAG_MODELS);
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -148,6 +147,7 @@ export default async function TagsPage() {
                     sx={{ fontSize: 13, color: "#f43f5e" }}
                   />
                   <span>{label}</span>
+                  <span className="text-slate-500 font-medium">{t.count}</span>
                 </Link>
               );
             })}

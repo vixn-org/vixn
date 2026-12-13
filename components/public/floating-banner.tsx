@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import { CloseRounded as CloseRoundedIcon } from "@/components/public/icons";
 
 const TWO_MINUTES_MS = 2 * 60 * 1000;
 const STORAGE_KEY = "vixn_banner_dismissed_until";

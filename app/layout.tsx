@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import PopunderAds from "@/components/public/popunder-ads";
 import FloatingBanner from "@/components/public/floating-banner";
 import { generateWebsiteJsonLd, generateOrganizationJsonLd } from "@/lib/seo";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,9 +14,10 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  // Only used on a few legal pages — don't preload it on every page.
+  preload: false,
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -97,9 +97,9 @@ export const metadata: Metadata = {
     ],
   },
   manifest: "/site.webmanifest",
-  alternates: {
-    canonical: SITE_URL,
-  },
+  // No site-wide canonical here: Next.js inherits layout metadata into every child
+  // route, so a root canonical made any page without its own canonical point at the
+  // homepage. Each page declares its own self-referencing canonical instead.
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -127,8 +127,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <FloatingBanner />
         <PopunderAds />
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

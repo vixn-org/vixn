@@ -3,16 +3,9 @@ import type { Metadata } from "next";
 import connectDB from "@/lib/db";
 import BlogPost from "@/lib/models/blog";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
-import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
-import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
-import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
+import { SITE_URL } from "@/lib/site";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, ChevronLeftRounded as ChevronLeftRoundedIcon, MenuBookRounded as MenuBookRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon, AccessTimeRounded as AccessTimeRoundedIcon, CalendarMonthRounded as CalendarMonthRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon } from "@/components/public/icons";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
 
 export const revalidate = 3600;
 
@@ -350,6 +343,7 @@ export default async function BlogDirectoryPage({ searchParams }: Props) {
                     alt={(blog as any).coverImageAlt || blog.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     loading="lazy"
+                decoding="async"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-[#0e1424] text-slate-500 font-bold text-2xl">

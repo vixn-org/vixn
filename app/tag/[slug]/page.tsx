@@ -11,21 +11,12 @@ import {
   formatSeoTitle,
   formatSeoDescription,
 } from "@/lib/seo";
+import { getTagModelCount, getUniqueSitemapTags, MIN_INDEXABLE_TAG_MODELS } from "@/lib/sitemap-tags";
 import HeaderSearch from "@/components/public/header-search";
 import PublicFooter from "@/components/public/footer";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, WhatshotRounded as WhatshotRoundedIcon, PeopleAltRounded as PeopleAltRoundedIcon, VideocamRounded as VideocamRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, PlayArrowRounded as PlayArrowRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon, ShieldRounded as ShieldRoundedIcon } from "@/components/public/icons";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import LocalOfferRoundedIcon from "@mui/icons-material/LocalOfferRounded";
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
-import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -47,33 +38,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tagLabel = unslugify(slug);
   const capitalTag = capitalizeWords(tagLabel);
 
-  await connectDB();
-
-  // Check if any published models match this tag/keyword
-  const tagPattern = new RegExp(slug.replace(/-/g, "[ _-]"), "i");
-
-  const matchingModel = await Model.findOne({
-    status: "published",
-    $or: [
-      { tags: { $regex: tagPattern } },
-      { metaKeywords: { $regex: tagPattern } },
-      { "photosSeo.metaKeywords": { $regex: tagPattern } },
-      { "videosSeo.metaKeywords": { $regex: tagPattern } },
-      { "media.keywords": { $regex: tagPattern } },
-      { "media.title": { $regex: tagPattern } },
-      { "media.alt": { $regex: tagPattern } },
-      { name: { $regex: tagPattern } },
-    ],
-  })
-    .select("_id")
-    .lean();
+  // Index only tag hubs that aggregate several models; single-model tags are
+  // near-duplicates of the model profile (thin content) — keep them crawlable only.
+  const modelCount = await getTagModelCount(slug).catch(() => 0);
+  const indexable = modelCount >= MIN_INDEXABLE_TAG_MODELS;
 
   const baseTitle = `${capitalTag} - Videos & Photos`;
   const title = formatSeoTitle(baseTitle);
   const rawDesc = `Browse ${tagLabel} HD videos, photos and exclusive content on ${SITE_NAME}. High-definition clips and photo galleries updated daily.`;
   const fallbackDesc = `Watch ${tagLabel} HD videos, photos and streaming content on ${SITE_NAME}. Updated daily with fresh galleries.`;
   const description = formatSeoDescription(rawDesc, fallbackDesc);
-  const url = `${SITE_URL}/tag/${slug}`;
+  // Canonical always uses the normalised slug (prevents /tag/Big-Tits vs /tag/big-tits duplicates)
+  const url = `${SITE_URL}/tag/${slugify(decodeURIComponent(slug)) || slug}`;
 
   return {
     title: { absolute: title },
@@ -94,11 +70,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
     },
-    robots: matchingModel ? "index, follow" : "noindex, follow",
+    robots: indexable ? "index, follow" : "noindex, follow",
   };
 }
 
 export const revalidate = 3600;
+
+/** Pre-render indexable tag hubs; every other tag renders on first visit, then is cached. */
+export async function generateStaticParams() {
+  try {
+    const tags = await getUniqueSitemapTags();
+    return tags.map((t) => ({ slug: t.slug }));
+  } catch {
+    return [];
+  }
+}
+
 
 export default async function TagPage({ params }: Props) {
   const { slug } = await params;
@@ -389,6 +376,7 @@ export default async function TagPage({ params }: Props) {
                           alt={`${model.name} ${tagLabel} HD photos and sex videos`}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           loading="lazy"
+                decoding="async"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
 
@@ -490,6 +478,7 @@ export default async function TagPage({ params }: Props) {
                               alt={v.title || `${v.modelName} ${tagLabel} video`}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                               loading="lazy"
+                decoding="async"
                             />
 
                             {/* Play Button Overlay - visible only on hover */}

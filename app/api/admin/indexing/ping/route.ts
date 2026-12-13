@@ -7,6 +7,7 @@ import {
 import { revalidatePath } from "next/cache";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
+import { SITE_URL } from "@/lib/site";
 
 export async function POST(request: Request) {
   try {
@@ -39,7 +40,6 @@ export async function POST(request: Request) {
     let targetUrls = urls || [];
     if (targetUrls.length === 0) {
       await connectDB();
-      const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
 
       // 1. Static Pages
       targetUrls.push(

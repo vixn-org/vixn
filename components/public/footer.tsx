@@ -1,25 +1,21 @@
 import Link from "next/link";
-import VerifiedUserRoundedIcon from "@mui/icons-material/VerifiedUserRounded";
-import LocalOfferRoundedIcon from "@mui/icons-material/LocalOfferRounded";
-import connectDB from "@/lib/db";
-import Model from "@/lib/models/model";
 import { slugify } from "@/lib/seo";
+import { getPopularModelLinks, getTrendingTags } from "@/lib/data";
+import { VerifiedUserRounded as VerifiedUserRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon } from "@/components/public/icons";
 
+/**
+ * Site-wide footer. Besides navigation it is the main internal-linking surface:
+ * every page links to the most popular model profiles and tag hubs, so crawlers
+ * reach them in one hop and link equity flows to the pages that should rank.
+ * Both lists come from cached queries (no per-request aggregation).
+ */
 export default async function PublicFooter() {
   let topTags: string[] = [];
+  let popularModels: { name: string; slug: string }[] = [];
   try {
-    await connectDB();
-    // Aggregate tags at the DB level — no full documents pulled
-    const result = await Model.aggregate([
-      { $match: { status: "published" } },
-      { $project: { tags: 1 } },
-      { $unwind: "$tags" },
-      { $match: { tags: { $ne: "", $type: "string" } } },
-      { $group: { _id: "$tags", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 12 },
-    ]);
-    topTags = result.map((r: { _id: string }) => r._id);
+    const [tags, models] = await Promise.all([getTrendingTags(16), getPopularModelLinks(12)]);
+    topTags = tags.map((t) => t.tag);
+    popularModels = models;
   } catch {
     // Non-critical fallback
   }
@@ -48,7 +44,7 @@ export default async function PublicFooter() {
               <span>•</span>
               <span>Fast CDN Delivery</span>
               <span>•</span>
-              <span>SEO Optimized</span>
+              <span>Updated Regularly</span>
             </div>
           </div>
 
@@ -63,6 +59,14 @@ export default async function PublicFooter() {
                   className="hover:text-rose-400 transition-colors"
                 >
                   All Models Directory
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/tag"
+                  className="hover:text-rose-400 transition-colors"
+                >
+                  All Tags &amp; Categories
                 </Link>
               </li>
               <li>
@@ -164,6 +168,32 @@ export default async function PublicFooter() {
             </ul>
           </div>
         </div>
+
+        {/* Popular model profiles — site-wide internal links to the pages that should rank */}
+        {popularModels.length > 0 && (
+          <div className="py-8 bg-white/[0.02] rounded-3xl p-6 sm:p-8 mb-4 border-none">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3.5">
+              Popular Models
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {popularModels.map((m) => (
+                <Link
+                  key={m.slug}
+                  href={`/model/${m.slug}`}
+                  className="text-xs font-medium text-slate-300 bg-white/[0.05] hover:bg-white/[0.1] hover:text-white px-3.5 py-1.5 rounded-full transition-colors"
+                >
+                  {m.name}
+                </Link>
+              ))}
+              <Link
+                href="/models"
+                className="text-xs font-semibold text-rose-400 hover:text-rose-300 px-3.5 py-1.5"
+              >
+                All models →
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Global Popular Keyword Hubs for Internal Linking */}
         {topTags.length > 0 && (

@@ -1795,6 +1795,7 @@ export default function BlogEditPage() {
                     value={blog.canonicalUrl}
                     onChange={(e) => updateField("canonicalUrl", e.target.value)}
                     placeholder="Defaults to https://vixn.fun/blog/[slug]"
+                    helperText="Optional. Only vixn.fun URLs are accepted; external URLs are ignored and removed on save."
                     slotProps={{
                       input: { sx: { borderRadius: 1, fontSize: "0.8125rem", fontFamily: "monospace" } },
                     }}

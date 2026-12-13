@@ -35,9 +35,8 @@ export default async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Match all routes so www redirect works everywhere,
-  // but exclude static assets and Next.js internals
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon-|apple-|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$).*)",
-  ],
+  // Only admin routes need this. www -> apex is handled by the host (Netlify primary
+  // domain redirect), so public pages skip the edge function entirely: no NextAuth
+  // bundle and no extra hop on every page view (lower TTFB).
+  matcher: ["/admin/:path*"],
 };

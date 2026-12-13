@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateModelContent } from "@/lib/revalidate";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
 import { auth } from "@/lib/auth";
@@ -62,6 +63,7 @@ export async function POST(
     }
 
     await model.save();
+    revalidateModelContent(model.slug);
 
     return NextResponse.json({ model, count: rawItems.length }, { status: 201 });
   } catch (error) {
@@ -104,6 +106,7 @@ export async function DELETE(
       (m: { _id?: { toString(): string } }) => m._id?.toString() !== mediaId
     );
     await model.save();
+    revalidateModelContent(model.slug);
 
     return NextResponse.json({ model });
   } catch (error) {

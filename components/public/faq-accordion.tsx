@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
+import { ExpandMoreRounded as ExpandMoreRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon } from "@/components/public/icons";
 
 export interface FAQItem {
   question: string;

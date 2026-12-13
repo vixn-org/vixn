@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
+import { sanitizeStoredCanonical, sanitizeRobots } from "@/lib/site";
 
 export interface IAuthor {
   name: string;
@@ -130,14 +131,14 @@ const BlogPostSchema = new Schema<IBlogPost>(
     metaTitle: { type: String, default: "" },
     metaDescription: { type: String, default: "" },
     metaKeywords: { type: [String], default: [] },
-    canonicalUrl: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "", set: sanitizeStoredCanonical },
     ogTitle: { type: String, default: "" },
     ogDescription: { type: String, default: "" },
     ogImage: { type: String, default: "" },
     twitterTitle: { type: String, default: "" },
     twitterDescription: { type: String, default: "" },
     twitterImage: { type: String, default: "" },
-    robotsDirective: { type: String, default: "index, follow" },
+    robotsDirective: { type: String, default: "index, follow", set: sanitizeRobots },
     focusKeyphrase: { type: String, default: "" },
     cornerstone: { type: Boolean, default: false },
 

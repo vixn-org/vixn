@@ -12,19 +12,8 @@ import {
 import HeaderSearch from "@/components/public/header-search";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
 import PublicFooter from "@/components/public/footer";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, ArrowBackRounded as ArrowBackRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, ZoomOutMapRounded as ZoomOutMapRoundedIcon, WhatshotRounded as WhatshotRoundedIcon, CollectionsRounded as CollectionsRoundedIcon, KeyboardArrowDownRounded as KeyboardArrowDownRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, HighQualityRounded as HighQualityRoundedIcon } from "@/components/public/icons";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import ZoomOutMapRoundedIcon from "@mui/icons-material/ZoomOutMapRounded";
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
-import CollectionsRoundedIcon from "@mui/icons-material/CollectionsRounded";
-import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
-import LocalOfferRoundedIcon from "@mui/icons-material/LocalOfferRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import HighQualityRoundedIcon from "@mui/icons-material/HighQualityRounded";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -32,12 +21,18 @@ interface Props {
 
 export const revalidate = 3600;
 
+/** ISR on first visit (see model profile page for rationale). */
+export async function generateStaticParams() {
+  return [];
+}
+
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
     await connectDB();
     const model = await Model.findOne({
-      slug: { $regex: new RegExp(`^${slug}$`, "i") },
+      slug: decodeURIComponent(slug).toLowerCase().trim(),
       status: "published",
     }).lean();
 
@@ -55,7 +50,7 @@ export default async function ModelPhotosPage({ params }: Props) {
 
   // ── Fetch model + related models concurrently ───────────────────────────
   const modelPromise = Model.findOne({
-    slug: { $regex: new RegExp(`^${slug}$`, "i") },
+    slug: decodeURIComponent(slug).toLowerCase().trim(),
     status: "published",
   }).lean();
 
@@ -363,9 +358,10 @@ export default async function ModelPhotosPage({ params }: Props) {
                           className="relative aspect-4/5 w-full bg-[#182238] rounded-md overflow-hidden shadow-xl group-hover:shadow-2xl group-hover:scale-[1.015] transition-all duration-300 block"
                         >
                           <img
-                            src={photo.url}
+                            src={photo.thumbnail || photo.url}
                             alt={photo.alt || photoTitle}
                             loading="lazy"
+                decoding="async"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
 
@@ -496,6 +492,7 @@ export default async function ModelPhotosPage({ params }: Props) {
                               alt={m.name}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                               loading="lazy"
+                decoding="async"
                             />
                             {/* Deep luxury gradient overlay */}
                             <div className="absolute inset-0 bg-gradient-to-t from-[#090d16] via-black/30 to-transparent" />

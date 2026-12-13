@@ -21,7 +21,8 @@ export default async function OGImage({
   try {
     await connectDB();
     model = await Model.findOne({
-      slug: { $regex: new RegExp(`^${slug}$`, "i") },
+      slug: decodeURIComponent(slug).toLowerCase().trim(),
+      status: "published",
     }).lean();
   } catch (error) {
     console.error("OG Image generation DB error:", error);

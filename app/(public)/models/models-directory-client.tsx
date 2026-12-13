@@ -2,14 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
-import FilterListRoundedIcon from "@mui/icons-material/FilterListRounded";
-import SortRoundedIcon from "@mui/icons-material/SortRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
+import { SearchRounded as SearchRoundedIcon, FilterListRounded as FilterListRoundedIcon, SortRounded as SortRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, PeopleAltRounded as PeopleAltRoundedIcon } from "@/components/public/icons";
 
 interface ModelItem {
   _id: string;
@@ -192,6 +185,7 @@ export default function ModelsDirectoryClient({ models, categories }: Props) {
                       alt={model.name}
                       className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"
+                decoding="async"
                     />
                   ) : (
                     <div className="h-full w-full flex items-center justify-center bg-[#0e1424] text-slate-500 font-bold text-4xl">

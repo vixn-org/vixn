@@ -2,8 +2,7 @@
 
 import { useState, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import { SearchRounded as SearchRoundedIcon, CloseRounded as CloseRoundedIcon } from "@/components/public/icons";
 
 export default function HeaderSearch() {
   const router = useRouter();

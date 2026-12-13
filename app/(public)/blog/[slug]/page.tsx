@@ -5,22 +5,20 @@ import connectDB from "@/lib/db";
 import BlogPost from "@/lib/models/blog";
 import Model from "@/lib/models/model";
 import { generateBlogMetadata, generateBlogJsonLd } from "@/lib/seo";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, ArrowBackRounded as ArrowBackRoundedIcon, MenuBookRounded as MenuBookRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon, AccessTimeRounded as AccessTimeRoundedIcon, CalendarMonthRounded as CalendarMonthRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, FormatListBulletedRounded as FormatListBulletedRoundedIcon } from "@/components/public/icons";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
-import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
-import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
-import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import FormatListBulletedRoundedIcon from "@mui/icons-material/FormatListBulletedRounded";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
 export const revalidate = 3600;
+
+/** ISR on first visit, then cached for the revalidate window. */
+export async function generateStaticParams() {
+  return [];
+}
+
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -162,6 +160,7 @@ export default async function BlogPostPage({ params }: Props) {
                 alt={imgMatch[1] || blog.title}
                 className="w-full h-auto object-cover max-h-[600px]"
                 loading="lazy"
+                decoding="async"
               />
             </div>
             {imgMatch[1] && (
@@ -439,6 +438,7 @@ export default async function BlogPostPage({ params }: Props) {
                       alt={rel.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       loading="lazy"
+                decoding="async"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-[#0e1424] text-slate-500 font-bold text-sm">

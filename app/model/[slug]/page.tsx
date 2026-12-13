@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import connectDB from "@/lib/db";
+import connectDBForParams from "@/lib/db";
 import Model, { type IMediaItem } from "@/lib/models/model";
 import {
   generateModelMetadata,
@@ -11,23 +11,12 @@ import {
 } from "@/lib/seo";
 import ModelGalleryViewer from "@/components/public/model-gallery-viewer";
 import ModelInfoAccordion from "@/components/public/model-info-accordion";
+import { getPublishedModelBySlug, getTrendingTags } from "@/lib/data";
 import HeaderSearch from "@/components/public/header-search";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
 import PublicFooter from "@/components/public/footer";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon, CalendarMonthRounded as CalendarMonthRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, PublicRounded as PublicRoundedIcon, EmojiEventsRounded as EmojiEventsRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, PlayCircleFilledRounded as PlayCircleFilledRoundedIcon, CollectionsRounded as CollectionsRoundedIcon } from "@/components/public/icons";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
-import LocalOfferRoundedIcon from "@mui/icons-material/LocalOfferRounded";
-import PublicRoundedIcon from "@mui/icons-material/PublicRounded";
-import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import PlayCircleFilledRoundedIcon from "@mui/icons-material/PlayCircleFilledRounded";
-import CollectionsRoundedIcon from "@mui/icons-material/CollectionsRounded";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -36,19 +25,17 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
-    await connectDB();
-
-    // Case-insensitive query — only published models get full SEO metadata
-    const model = await Model.findOne({
-      slug: { $regex: new RegExp(`^${slug}$`, "i") },
-      status: "published",
-    });
+    // Shared (React cache) lookup — the page render reuses this result, so MongoDB is hit once.
+    const model = await getPublishedModelBySlug(slug);
 
     if (!model) {
-      return { title: { absolute: "Model Not Found | VIXN" } };
+      return {
+        title: { absolute: "Model Not Found | VIXN" },
+        robots: { index: false, follow: true },
+      };
     }
 
-    return generateModelMetadata(model);
+    return generateModelMetadata(model as any);
   } catch (error) {
     console.error("generateMetadata DB error:", error);
     return { title: { absolute: `${slug} | VIXN` } };
@@ -57,6 +44,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export const revalidate = 3600;
 
+/**
+ * Pre-render every published profile at build time and cache with ISR. Without
+ * generateStaticParams Next.js renders dynamic segments on EVERY request
+ * (1–2.5 s TTFB); with it, pages are served from the CDN and refreshed hourly
+ * or immediately on admin save (revalidateModelContent).
+ */
+export async function generateStaticParams() {
+  try {
+    await connectDBForParams();
+    const rows = await Model.find({ status: "published" }).select("slug").lean();
+    return (rows as { slug: string }[]).map((r) => ({ slug: r.slug }));
+  } catch {
+    return []; // build must never fail on DB hiccups; pages render on first visit
+  }
+}
+
+
 export default async function ModelPage({ params }: Props) {
   const { slug } = await params;
   let model: any = null;
@@ -64,12 +68,8 @@ export default async function ModelPage({ params }: Props) {
   let trendingTags: { slug: string; label: string }[] = [];
 
   try {
-    await connectDB();
-
-    // ── Step 1: Fetch the primary model (required before related queries) ──
-    model = await Model.findOne({
-      slug: { $regex: new RegExp(`^${slug}$`, "i") },
-    }).lean();
+    // ── Step 1: Fetch the primary model — PUBLISHED ONLY (drafts must never be public) ──
+    model = await getPublishedModelBySlug(slug);
 
     if (model) {
       // ── Step 2: Fire related models + trending tags CONCURRENTLY ─────────
@@ -95,16 +95,8 @@ export default async function ModelPage({ params }: Props) {
           .select("name slug profileImage coverImage category tags media.type")
           .lean(),
 
-        // Trending tags — aggregated at DB level, no documents transferred
-        Model.aggregate([
-          { $match: { status: "published" } },
-          { $project: { tags: 1 } },
-          { $unwind: "$tags" },
-          { $match: { tags: { $ne: "", $type: "string" } } },
-          { $group: { _id: "$tags", count: { $sum: 1 } } },
-          { $sort: { count: -1 } },
-          { $limit: 16 },
-        ]),
+        // Trending tags — cached site-wide aggregation
+        getTrendingTags(16),
       ]);
 
       relatedModels = relatedResult;
@@ -127,8 +119,8 @@ export default async function ModelPage({ params }: Props) {
 
       const tagDedup = new Map<string, string>();
       for (const r of trendingResult) {
-        const s = slugify(r._id);
-        if (s && !tagDedup.has(s)) tagDedup.set(s, r._id.trim());
+        const s = slugify(r.tag);
+        if (s && !tagDedup.has(s)) tagDedup.set(s, r.tag.trim());
       }
       trendingTags = Array.from(tagDedup.entries()).map(([slug, label]) => ({
         slug,
@@ -513,6 +505,7 @@ export default async function ModelPage({ params }: Props) {
                             alt={rel.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             loading="lazy"
+                decoding="async"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-[#121826] via-black/20 to-transparent" />
                           <div className="absolute bottom-3 left-3 right-3 text-white">

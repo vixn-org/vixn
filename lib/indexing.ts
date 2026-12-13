@@ -7,8 +7,8 @@
  */
 
 import { google } from "googleapis";
+import { SITE_URL } from "@/lib/site";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || "a56dd7571fdf49c294154aaaec83acb0";
 
 // ── Google Indexing API ─────────────────────────────────────────────

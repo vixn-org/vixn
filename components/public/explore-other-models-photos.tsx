@@ -1,8 +1,5 @@
 import Link from "next/link";
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import HighQualityRoundedIcon from "@mui/icons-material/HighQualityRounded";
+import { WhatshotRounded as WhatshotRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, HighQualityRounded as HighQualityRoundedIcon } from "@/components/public/icons";
 
 export interface OtherModelPhotoItem {
   modelName: string;
@@ -12,6 +9,7 @@ export interface OtherModelPhotoItem {
   photo: {
     _id?: any;
     url?: string;
+    thumbnail?: string;
     title?: string;
     alt?: string;
   };
@@ -59,7 +57,7 @@ export default function ExploreOtherModelsPhotos({
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
         {photos.map((item) => {
           const photoUrl =
-            item.photo.url || item.modelAvatar || "/logo.jpg";
+            item.photo.thumbnail || item.photo.url || item.modelAvatar || "/logo.jpg";
 
           return (
             <div
@@ -76,6 +74,7 @@ export default function ExploreOtherModelsPhotos({
                   alt={item.photo.alt || `${item.modelName} photo`}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   loading="lazy"
+                decoding="async"
                 />
 
                 <div className="absolute top-2.5 right-2.5 bg-black/60 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white shadow-md flex items-center gap-1 border-none">

@@ -2134,7 +2134,13 @@ export default function ModelManagementPage() {
                       size="small"
                       value={model.canonicalUrl || ""}
                       onChange={(e) => updateField("canonicalUrl", e.target.value)}
-                      placeholder={`https://vixn.fun/model/${model.slug}`}
+                      placeholder={`Leave empty (auto: https://vixn.fun/model/${model.slug})`}
+                      error={Boolean(model.canonicalUrl && !/^https?:\/\/(www\.)?vixn\.fun(\/|$)/i.test(model.canonicalUrl.trim()))}
+                      helperText={
+                        model.canonicalUrl && !/^https?:\/\/(www\.)?vixn\.fun(\/|$)/i.test(model.canonicalUrl.trim())
+                          ? "External URLs are ignored and removed on save — the page always canonicalises to vixn.fun."
+                          : "Optional. Only vixn.fun URLs are accepted; leave empty in almost all cases."
+                      }
                       slotProps={{
                         input: {
                           sx: { borderRadius: 1, bgcolor: subcardBg, color: textPrimary, fontSize: "0.875rem" },

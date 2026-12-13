@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
 import type { IModel } from "@/lib/models/model";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "VIXN";
+import {
+  SITE_URL,
+  SITE_NAME,
+  resolveCanonical,
+  sanitizeRobots,
+} from "@/lib/site";
+
+/** Robots for individual photo pages: crawlable for discovery, not indexed (thin, templated). */
+const MEDIA_PAGE_ROBOTS = "noindex, follow";
 
 export function slugify(text: string): string {
   return text
@@ -101,13 +108,13 @@ export function generateModelMetadata(model: IModel): Metadata {
   const rawTitle = model.metaTitle || `${model.name} - Photos & Videos`;
   const title = formatSeoTitle(rawTitle);
 
-  const fallbackDesc = `Watch exclusive ${model.name} HD photos, 4K streaming videos and viral leaks on ${SITE_NAME}. Free high-definition adult gallery updated daily.`;
+  const fallbackDesc = `Explore ${model.name}'s HD photo gallery and video collection on ${SITE_NAME}. Free high-definition gallery, profile, and related creators — updated regularly.`;
   const description = formatSeoDescription(model.metaDescription, fallbackDesc);
 
   const url = `${SITE_URL}/model/${model.slug}`;
   const ogImage = model.ogImage || model.profileImage || "";
 
-  const robots = model.robotsDirective || "index, follow";
+  const robots = sanitizeRobots(model.robotsDirective);
 
   const nameParts = (model.name || "").trim().split(/\s+/);
   const firstName = nameParts[0] || "";
@@ -120,7 +127,7 @@ export function generateModelMetadata(model: IModel): Metadata {
       ? model.metaKeywords.join(", ")
       : `${model.name}, model, photos, videos, gallery`,
     alternates: {
-      canonical: model.canonicalUrl ? model.canonicalUrl.trim() : url,
+      canonical: resolveCanonical(model.canonicalUrl, `/model/${model.slug}`),
     },
     openGraph: {
       title,
@@ -157,7 +164,7 @@ export function generateModelMetadata(model: IModel): Metadata {
 
 export function generateModelJsonLd(model: IModel) {
   const url = `${SITE_URL}/model/${model.slug}`;
-  const fallbackDesc = `Watch exclusive ${model.name} HD photos, 4K streaming videos and viral leaks on ${SITE_NAME}.`;
+  const fallbackDesc = `${model.name} HD photo gallery, videos and profile on ${SITE_NAME}.`;
   const cleanDescription = formatSeoDescription(
     model.metaDescription,
     fallbackDesc,
@@ -258,7 +265,7 @@ export function generateModelPhotosMetadata(model: any): Metadata {
 
   const url = `${SITE_URL}/model/${model.slug}/photos`;
   const ogImage = model.ogImage || model.coverImage || model.profileImage || "";
-  const robots = model.robotsDirective || "index, follow";
+  const robots = sanitizeRobots(model.robotsDirective);
 
   const keywords =
     custom?.metaKeywords && custom.metaKeywords.length > 0
@@ -390,7 +397,7 @@ export function generateModelVideosMetadata(model: any): Metadata {
   const firstVideo = model.media?.find((m: any) => m.type === "video");
   const ogImage =
     firstVideo?.thumbnail || model.coverImage || model.profileImage || "";
-  const robots = model.robotsDirective || "index, follow";
+  const robots = sanitizeRobots(model.robotsDirective);
 
   const keywords =
     custom?.metaKeywords && custom.metaKeywords.length > 0
@@ -513,7 +520,7 @@ export function generateWebsiteJsonLd() {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${SITE_URL}/?search={search_term_string}`,
+        urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
       },
       "query-input": "required name=search_term_string",
     },
@@ -577,7 +584,7 @@ export function generateBlogMetadata(blog: any): Metadata {
   const description = formatSeoDescription(blog.metaDescription, fallbackDesc);
   const url = `${SITE_URL}/blog/${blog.slug}`;
   const ogImage = blog.ogImage || blog.coverImage || "";
-  const robots = blog.robotsDirective || "index, follow";
+  const robots = sanitizeRobots(blog.robotsDirective);
 
   return {
     title: { absolute: title },
@@ -586,7 +593,7 @@ export function generateBlogMetadata(blog: any): Metadata {
       ? blog.metaKeywords.join(", ")
       : `${blog.title}, ${blog.category}, blog, vixn`,
     alternates: {
-      canonical: blog.canonicalUrl ? blog.canonicalUrl.trim() : url,
+      canonical: resolveCanonical(blog.canonicalUrl, `/blog/${blog.slug}`),
     },
     openGraph: {
       title,
@@ -721,7 +728,9 @@ export function generatePhotoMetadata(
   const mediaSlug = getMediaSlug(mediaItem, "photo", fallbackIndex);
   const url = `${SITE_URL}/model/${model.slug}/photo/${mediaSlug}`;
   const ogImage = mediaItem.url || model.profileImage || "";
-  const robots = model.robotsDirective || "index, follow";
+  // Individual photo pages are thin/templated; keep them crawlable but out of the index
+  // so ranking signals concentrate on the model profile and /photos hub.
+  const robots = MEDIA_PAGE_ROBOTS;
 
   const mediaKeywordsList: string[] = Array.isArray(mediaItem.keywords)
     ? mediaItem.keywords.filter(Boolean)
@@ -882,7 +891,7 @@ export function generateVideoMetadata(
   const mediaSlug = getMediaSlug(mediaItem, "video", fallbackIndex);
   const url = `${SITE_URL}/model/${model.slug}/video/${mediaSlug}`;
   const thumbnail = mediaItem.thumbnail || model.profileImage || "";
-  const robots = model.robotsDirective || "index, follow";
+  const robots = sanitizeRobots(model.robotsDirective);
 
   const mediaKeywordsList: string[] = Array.isArray(mediaItem.keywords)
     ? mediaItem.keywords.filter(Boolean)
@@ -966,10 +975,10 @@ export function generateVideoJsonLd(
     name: videoTitle,
     description: cleanDescription,
     thumbnailUrl: [thumbnail],
-    uploadDate: model.updatedAt
-      ? new Date(model.updatedAt).toISOString()
-      : model.createdAt
-        ? new Date(model.createdAt).toISOString()
+    uploadDate: model.createdAt
+      ? new Date(model.createdAt).toISOString()
+      : model.updatedAt
+        ? new Date(model.updatedAt).toISOString()
         : new Date().toISOString(),
     contentUrl: mediaItem.url,
     ...(mediaKeywordsStr ? { keywords: mediaKeywordsStr } : {}),

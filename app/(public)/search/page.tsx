@@ -5,20 +5,9 @@ import SearchTag from "@/lib/models/search-tag";
 import { searchVideos, type SearchVideoItem } from "@/lib/search";
 import { formatSeoTitle, formatSeoDescription } from "@/lib/seo";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import HighQualityRoundedIcon from "@mui/icons-material/HighQualityRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
-import LocalOfferRoundedIcon from "@mui/icons-material/LocalOfferRounded";
-import MovieRoundedIcon from "@mui/icons-material/MovieRounded";
-import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
+import { SITE_URL, SITE_NAME } from "@/lib/site";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, SearchRounded as SearchRoundedIcon, VideocamRounded as VideocamRoundedIcon, PlayArrowRounded as PlayArrowRoundedIcon, HighQualityRounded as HighQualityRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, WhatshotRounded as WhatshotRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, MovieRounded as MovieRoundedIcon, ChevronLeftRounded as ChevronLeftRoundedIcon } from "@/components/public/icons";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
-const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "VIXN";
 
 interface PageProps {
   searchParams: Promise<{
@@ -36,6 +25,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
   let customTitle = "";
   let customDescription = "";
+  let isCuratedKeyword = false;
 
   if (rawQ) {
     try {
@@ -46,6 +36,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       }).lean();
 
       if (tagDoc) {
+        isCuratedKeyword = Boolean((tagDoc as any).active ?? true);
         if (tagDoc.customTitle) customTitle = tagDoc.customTitle;
         if (tagDoc.customDescription) customDescription = tagDoc.customDescription;
       }
@@ -79,8 +70,11 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     alternates: {
       canonical: canonicalUrl,
     },
+    // Internal search results are only indexable for curated keywords (listed in the
+    // search sitemap) on page 1. Arbitrary queries and deep pages stay crawlable but
+    // out of the index — otherwise anyone can mint infinite thin URLs on this domain.
     robots: {
-      index: true,
+      index: page === 1 && (!rawQ || isCuratedKeyword),
       follow: true,
       "max-image-preview": "large",
       "max-snippet": -1,
@@ -191,6 +185,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
               src={video.thumbnail}
               alt={video.alt || video.title}
               loading="lazy"
+                decoding="async"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
           ) : (

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
+import { KeyboardArrowDownRounded as KeyboardArrowDownRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon } from "@/components/public/icons";
 
 interface ModelInfoAccordionProps {
   content?: string;

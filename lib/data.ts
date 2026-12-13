@@ -13,21 +13,10 @@ export const getPublishedModelBySlug = cache(async (slug: string) => {
   await connectDB();
   const cleanSlug = decodeURIComponent(slug).toLowerCase().trim();
 
-  // 1. Direct exact index match (super fast B-tree lookup on indexed lowercase slug)
-  let model = await Model.findOne({
-    slug: cleanSlug,
-    status: "published",
-  }).lean();
-
-  // 2. Case-insensitive fallback regex if slug in DB has mixed casing
-  if (!model) {
-    model = await Model.findOne({
-      slug: { $regex: new RegExp(`^${cleanSlug}$`, "i") },
-      status: "published",
-    }).lean();
-  }
-
-  return model;
+  // Exact match on the unique, indexed, always-lowercase slug (schema enforces lowercase),
+  // so a single B-tree lookup is enough. No regex fallback: it forced a collection scan
+  // on every 404 and interpolated user input into a RegExp.
+  return Model.findOne({ slug: cleanSlug, status: "published" }).lean();
 });
 
 /**
@@ -42,13 +31,13 @@ export const getExploreOtherModelsPhotos = unstable_cache(
       "media.type": "photo",
     })
       .select(
-        "name slug profileImage coverImage category media._id media.type media.url media.title media.alt media.order"
+        "name slug profileImage coverImage category media._id media.type media.url media.thumbnail media.title media.alt media.order"
       )
       .sort({ featured: -1, updatedAt: -1 })
       .limit(13)
       .lean();
   },
-  ["explore-other-models-photos-v2"],
+  ["explore-other-models-photos-v3"],
   { revalidate: 3600, tags: ["models", "explore-photos"] }
 );
 
@@ -72,4 +61,53 @@ export const getExploreOtherModelsVideos = unstable_cache(
   },
   ["explore-other-models-videos-v2"],
   { revalidate: 3600, tags: ["models", "explore-videos"] }
+);
+
+/**
+ * Site-wide trending tags (by number of published models). Shared by model pages
+ * and the footer; cached so it is not re-aggregated on every request.
+ */
+export const getTrendingTags = unstable_cache(
+  async (limit: number = 16): Promise<{ tag: string; count: number }[]> => {
+    await connectDB();
+    const rows = await Model.aggregate([
+      { $match: { status: "published" } },
+      { $project: { tags: 1 } },
+      { $unwind: "$tags" },
+      { $match: { tags: { $ne: "", $type: "string" } } },
+      { $group: { _id: "$tags", count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+      { $limit: limit },
+    ]);
+    return rows.map((r: { _id: string; count: number }) => ({ tag: r._id, count: r.count }));
+  },
+  ["trending-tags-v1"],
+  { revalidate: 3600, tags: ["models"] }
+);
+
+/**
+ * Popular models for site-wide internal linking (footer). Featured first, then the
+ * largest galleries. Only lightweight fields.
+ */
+export const getPopularModelLinks = unstable_cache(
+  async (limit: number = 12): Promise<{ name: string; slug: string }[]> => {
+    await connectDB();
+    const rows = await Model.aggregate([
+      { $match: { status: "published" } },
+      {
+        $project: {
+          name: 1,
+          slug: 1,
+          featured: 1,
+          mediaCount: { $size: { $ifNull: ["$media", []] } },
+        },
+      },
+      { $sort: { featured: -1, mediaCount: -1, name: 1 } },
+      { $limit: limit },
+      { $project: { _id: 0, name: 1, slug: 1 } },
+    ]);
+    return rows as { name: string; slug: string }[];
+  },
+  ["popular-model-links-v1"],
+  { revalidate: 3600, tags: ["models"] }
 );

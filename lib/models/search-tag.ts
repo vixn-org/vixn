@@ -25,7 +25,6 @@ const SearchTagSchema = new Schema<ISearchTag>(
   }
 );
 
-SearchTagSchema.index({ slug: 1 }, { unique: true });
 SearchTagSchema.index({ active: 1, createdAt: -1 });
 SearchTagSchema.index({ tag: "text" });
 

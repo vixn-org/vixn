@@ -2,7 +2,7 @@ import Link from "next/link";
 import HeaderSearch from "@/components/public/header-search";
 import PublicFooter from "@/components/public/footer";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
-import ExploreRoundedIcon from "@mui/icons-material/ExploreRounded";
+import { ExploreRounded as ExploreRoundedIcon } from "@/components/public/icons";
 
 export default function PublicLayout({
   children,

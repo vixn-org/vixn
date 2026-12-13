@@ -10,8 +10,8 @@ import {
   Flame,
 } from "lucide-react";
 import FAQAccordion, { FAQItem } from "@/components/public/faq-accordion";
+import { SITE_URL } from "@/lib/site";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
 
 export const metadata: Metadata = {
   title: { absolute: "Frequently Asked Questions (FAQ) | VIXN" },

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateModelContent } from "@/lib/revalidate";
 import { revalidatePath } from "next/cache";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
@@ -180,6 +181,9 @@ export async function PUT(
       return NextResponse.json({ error: "Model not found" }, { status: 404 });
     }
 
+    // Refresh cached public pages right away (covers edits, publish and unpublish).
+    revalidateModelContent(model.slug);
+
     // Trigger auto-indexing pipeline for published models (non-blocking)
     if (model.status === "published") {
       const affectedUrls = buildModelAffectedUrls(model.slug);
@@ -231,6 +235,8 @@ export async function DELETE(
     if (!model) {
       return NextResponse.json({ error: "Model not found" }, { status: 404 });
     }
+
+    revalidateModelContent(model.slug);
 
     return NextResponse.json({ message: "Model deleted successfully" });
   } catch (error) {

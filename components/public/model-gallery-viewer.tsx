@@ -3,19 +3,7 @@
 import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import { getMediaSlug } from "@/lib/seo";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
-import ZoomOutMapRoundedIcon from "@mui/icons-material/ZoomOutMapRounded";
-import FileDownloadRoundedIcon from "@mui/icons-material/FileDownloadRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import NavigateBeforeRoundedIcon from "@mui/icons-material/NavigateBeforeRounded";
-import NavigateNextRoundedIcon from "@mui/icons-material/NavigateNextRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
-import LayersRoundedIcon from "@mui/icons-material/LayersRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import HighQualityRoundedIcon from "@mui/icons-material/HighQualityRounded";
+import { PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, PlayArrowRounded as PlayArrowRoundedIcon, OpenInNewRounded as OpenInNewRoundedIcon, ZoomOutMapRounded as ZoomOutMapRoundedIcon, FileDownloadRounded as FileDownloadRoundedIcon, CloseRounded as CloseRoundedIcon, NavigateBeforeRounded as NavigateBeforeRoundedIcon, NavigateNextRounded as NavigateNextRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon, LayersRounded as LayersRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, HighQualityRounded as HighQualityRoundedIcon } from "@/components/public/icons";
 
 export interface MediaItemProps {
   _id?: string;
@@ -154,7 +142,7 @@ export default function ModelGalleryViewer({
               className="relative aspect-4/5 w-full bg-[#182238] cursor-pointer overflow-hidden block rounded-md shadow-xl group-hover:shadow-2xl group-hover:scale-[1.015] transition-all duration-300"
             >
               <img
-                src={item.url}
+                src={item.thumbnail || item.url}
                 alt={
                   item.alt ||
                   `${modelName} - Exclusive photo item ${globalIndex + 1}`
@@ -162,6 +150,7 @@ export default function ModelGalleryViewer({
                 title={item.title || `${modelName} photo ${globalIndex + 1}`}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 loading="lazy"
+                decoding="async"
               />
               {/* Overlay on hover */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-4">
@@ -181,7 +170,7 @@ export default function ModelGalleryViewer({
               onClick={() => setLightboxIndex(globalIndex)}
             >
               <img
-                src={item.url}
+                src={item.thumbnail || item.url}
                 alt={
                   item.alt ||
                   `${modelName} - Exclusive photo item ${globalIndex + 1}`
@@ -189,6 +178,7 @@ export default function ModelGalleryViewer({
                 title={item.title || `${modelName} photo ${globalIndex + 1}`}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 loading="lazy"
+                decoding="async"
               />
             </div>
           )
@@ -206,6 +196,7 @@ export default function ModelGalleryViewer({
                 }
                 className="w-full h-full object-cover group-hover/video:scale-105 transition-transform duration-500"
                 loading="lazy"
+                decoding="async"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-[#0e1424] text-slate-500">

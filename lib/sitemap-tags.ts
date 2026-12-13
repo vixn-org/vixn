@@ -1,17 +1,30 @@
+import { unstable_cache } from "next/cache";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
 import { slugify } from "@/lib/seo";
 
 export interface SitemapTag {
   slug: string;
-  lastmod: Date;
+  /** ISO date of the most recently updated model using this tag. */
+  lastmod: string;
+  /** Number of distinct published models carrying this tag/keyword. */
+  count: number;
 }
 
-function extractKeywords(val: any): string[] {
+/**
+ * A tag hub is only worth indexing when it aggregates several models. A tag that
+ * covers one model is a near-duplicate of that model's profile (thin content), so
+ * it stays reachable for users (noindex, follow) but is kept out of the index and
+ * sitemap. Raise this as the catalogue grows.
+ */
+export const MIN_INDEXABLE_TAG_MODELS = 3;
+
+/** Tags listed on the /tag hub (slightly looser than the index threshold). */
+export const MIN_LISTED_TAG_MODELS = 2;
+
+function extractKeywords(val: unknown): string[] {
   if (!val) return [];
-  if (Array.isArray(val)) {
-    return val.flatMap((v) => extractKeywords(v));
-  }
+  if (Array.isArray(val)) return val.flatMap((v) => extractKeywords(v));
   if (typeof val === "string") {
     return val
       .split(/[\n,]+/)
@@ -21,62 +34,74 @@ function extractKeywords(val: any): string[] {
   return [];
 }
 
-let cachedTags: SitemapTag[] | null = null;
-let lastFetchTime = 0;
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes in-memory cache
-
-/**
- * Aggregates, deduplicates, and sorts all unique keyword tags across published models for sitemaps.
- */
-export async function getUniqueSitemapTags(forceRefresh = false): Promise<SitemapTag[]> {
-  const now = Date.now();
-  if (!forceRefresh && cachedTags && now - lastFetchTime < CACHE_TTL_MS) {
-    return cachedTags;
-  }
-
+async function computeTags(): Promise<SitemapTag[]> {
   await connectDB();
 
   const models = await Model.find({ status: "published" })
     .select(
-      "tags metaKeywords photosSeo.metaKeywords videosSeo.metaKeywords media.keywords updatedAt createdAt"
+      "tags metaKeywords photosSeo.metaKeywords videosSeo.metaKeywords media.keywords updatedAt createdAt",
     )
     .lean();
 
-  const tagMap = new Map<string, Date>();
+  const tagMap = new Map<string, { lastmod: number; count: number }>();
 
-  for (const m of models as any[]) {
-    const lastmod = m.updatedAt || m.createdAt || new Date();
+  type TagSourceDoc = {
+    tags?: unknown;
+    metaKeywords?: unknown;
+    photosSeo?: { metaKeywords?: unknown };
+    videosSeo?: { metaKeywords?: unknown };
+    media?: { keywords?: unknown }[];
+    updatedAt?: Date;
+    createdAt?: Date;
+  };
 
-    // 1. Model tags & SEO keywords
-    const allKeywords: string[] = [
+  for (const m of models as unknown as TagSourceDoc[]) {
+    const lastmod = new Date(m.updatedAt || m.createdAt || Date.now()).getTime();
+
+    const keywords = [
       ...extractKeywords(m.tags),
       ...extractKeywords(m.metaKeywords),
       ...extractKeywords(m.photosSeo?.metaKeywords),
       ...extractKeywords(m.videosSeo?.metaKeywords),
+      ...(m.media || []).flatMap((item) => extractKeywords(item.keywords)),
     ];
 
-    // 2. Individual media keywords
-    (m.media || []).forEach((item: any) => {
-      allKeywords.push(...extractKeywords(item.keywords));
-    });
-
-    for (const t of allKeywords) {
-      if (!t || typeof t !== "string") continue;
-      const cleanSlug = slugify(t);
-      if (!cleanSlug) continue;
-
-      const existingDate = tagMap.get(cleanSlug);
-      if (!existingDate || new Date(lastmod) > new Date(existingDate)) {
-        tagMap.set(cleanSlug, new Date(lastmod));
+    // Count each tag once per model.
+    const modelSlugs = new Set(keywords.map((k) => slugify(k)).filter(Boolean));
+    for (const slug of modelSlugs) {
+      const prev = tagMap.get(slug);
+      if (!prev) tagMap.set(slug, { lastmod, count: 1 });
+      else {
+        prev.count += 1;
+        if (lastmod > prev.lastmod) prev.lastmod = lastmod;
       }
     }
   }
 
-  const result = Array.from(tagMap.entries())
-    .map(([slug, lastmod]) => ({ slug, lastmod }))
-    .sort((a, b) => b.lastmod.getTime() - a.lastmod.getTime());
+  return Array.from(tagMap.entries())
+    .map(([slug, v]) => ({ slug, lastmod: new Date(v.lastmod).toISOString(), count: v.count }))
+    .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
+}
 
-  cachedTags = result;
-  lastFetchTime = Date.now();
-  return result;
+const getAllTagsCached = unstable_cache(computeTags, ["sitemap-tags-v2"], {
+  revalidate: 3600,
+  tags: ["models"],
+});
+
+/** Every tag/keyword across published models, most-used first. */
+export async function getAllTags(): Promise<SitemapTag[]> {
+  return getAllTagsCached();
+}
+
+/** Tags strong enough to be indexed and listed in the sitemap. */
+export async function getUniqueSitemapTags(): Promise<SitemapTag[]> {
+  const tags = await getAllTags();
+  return tags.filter((t) => t.count >= MIN_INDEXABLE_TAG_MODELS);
+}
+
+/** How many published models carry a tag (0 if unknown). */
+export async function getTagModelCount(slug: string): Promise<number> {
+  const clean = slugify(decodeURIComponent(slug || ""));
+  const tags = await getAllTags();
+  return tags.find((t) => t.slug === clean)?.count ?? 0;
 }

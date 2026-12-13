@@ -1,8 +1,5 @@
 import Link from "next/link";
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
+import { WhatshotRounded as WhatshotRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, PlayArrowRounded as PlayArrowRoundedIcon, VideocamRounded as VideocamRoundedIcon } from "@/components/public/icons";
 
 export interface OtherModelVideoItem {
   modelName: string;
@@ -77,6 +74,7 @@ export default function ExploreOtherModelsVideos({
                   alt={item.video.alt || `${item.modelName} video`}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   loading="lazy"
+                decoding="async"
                 />
 
                 {/* Play button overlay - visible only on hover */}

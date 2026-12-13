@@ -4,13 +4,9 @@ import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
 import ModelsDirectoryClient from "./models-directory-client";
 
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
+import { SITE_URL } from "@/lib/site";
+import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, WhatshotRounded as WhatshotRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon } from "@/components/public/icons";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
 
 export const metadata: Metadata = {
   title: { absolute: "All Models & Creators Directory | VIXN" },

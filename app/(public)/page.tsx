@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
 import {
@@ -6,22 +8,14 @@ import {
   generateHomepageItemListJsonLd,
 } from "@/lib/seo";
 import FAQAccordion, { type FAQItem } from "@/components/public/faq-accordion";
+import { WhatshotRounded as WhatshotRoundedIcon, VideocamRounded as VideocamRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, PeopleAltRounded as PeopleAltRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, FolderOpenRounded as FolderOpenRoundedIcon, ShieldRounded as ShieldRoundedIcon, BoltRounded as BoltRoundedIcon, TravelExploreRounded as TravelExploreRoundedIcon, HelpOutlineRounded as HelpOutlineRoundedIcon, WorkspacePremiumRounded as WorkspacePremiumRoundedIcon, TrendingUpRounded as TrendingUpRoundedIcon } from "@/components/public/icons";
 
-import WhatshotRoundedIcon from "@mui/icons-material/WhatshotRounded";
-import VideocamRoundedIcon from "@mui/icons-material/VideocamRounded";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import FolderOpenRoundedIcon from "@mui/icons-material/FolderOpenRounded";
-import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
-import BoltRoundedIcon from "@mui/icons-material/BoltRounded";
-import TravelExploreRoundedIcon from "@mui/icons-material/TravelExploreRounded";
-import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
-import WorkspacePremiumRoundedIcon from "@mui/icons-material/WorkspacePremiumRounded";
-import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 
 export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  alternates: { canonical: SITE_URL },
+};
 
 interface PublicModel {
   _id: { toString(): string } | string;
@@ -375,6 +369,7 @@ export default async function HomePage() {
                       alt={`${model.name} featured on VIXN.fun`}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"
+                decoding="async"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
 
@@ -534,6 +529,7 @@ export default async function HomePage() {
                         alt={model.name}
                         className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
+                decoding="async"
                       />
                     ) : (
                       <div className="h-full w-full flex items-center justify-center bg-[#0e1424] text-slate-500 font-bold text-4xl">
