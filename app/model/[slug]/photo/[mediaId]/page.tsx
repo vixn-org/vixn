@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import connectDB from "@/lib/db";
@@ -19,6 +18,7 @@ import PhotoNavigationShortcuts from "@/components/public/photo-navigation-short
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
 import PublicFooter from "@/components/public/footer";
 import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, ChevronLeftRounded as ChevronLeftRoundedIcon, ArrowBackRounded as ArrowBackRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, OpenInNewRounded as OpenInNewRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, FileDownloadRounded as FileDownloadRoundedIcon, HighQualityRounded as HighQualityRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon } from "@/components/public/icons";
+import { redirectRenamedModelOr404, redirectMissingMedia } from "@/lib/redirects";
 
 
 interface Props {
@@ -91,7 +91,7 @@ export default async function ModelPhotoPage({ params }: Props) {
   ]);
 
   if (!model) {
-    notFound();
+    return redirectRenamedModelOr404(slug, `/photo/${mediaId}`);
   }
 
   const allPhotos = (model.media || []).filter((m: any) => m.type === "photo");
@@ -99,7 +99,8 @@ export default async function ModelPhotoPage({ params }: Props) {
   const currentIndex = findPhotoIndex(allPhotos, mediaId);
 
   if (currentIndex === -1) {
-    notFound();
+    // Media was removed/re-imported: 301 to the best remaining page instead of a 404.
+    redirectMissingMedia(model as any, "photo", mediaId);
   }
 
   const currentPhoto = allPhotos[currentIndex];

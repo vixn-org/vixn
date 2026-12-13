@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import connectDB from "@/lib/db";
@@ -10,6 +9,7 @@ import {
   slugify,
 } from "@/lib/seo";
 import {
+  isIndexableVideoTitle,
   getPublishedModelBySlug,
   getExploreOtherModelsVideos,
 } from "@/lib/data";
@@ -18,6 +18,7 @@ import ExploreOtherModelsVideos from "@/components/public/explore-other-models-v
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
 import PublicFooter from "@/components/public/footer";
 import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, ChevronLeftRounded as ChevronLeftRoundedIcon, ArrowBackRounded as ArrowBackRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, PlayArrowRounded as PlayArrowRoundedIcon, OpenInNewRounded as OpenInNewRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, FileDownloadRounded as FileDownloadRoundedIcon, HighQualityRounded as HighQualityRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, AccessTimeRounded as AccessTimeRoundedIcon } from "@/components/public/icons";
+import { redirectRenamedModelOr404, redirectMissingMedia } from "@/lib/redirects";
 
 
 interface Props {
@@ -68,7 +69,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     }
 
     const mediaItem = allVideos[videoIndex];
-    return generateVideoMetadata(model, mediaItem, videoIndex);
+    const meta = generateVideoMetadata(model, mediaItem, videoIndex);
+    // Generic ("Video 3") or site-wide duplicate titles: crawlable but not indexed,
+    // so Google doesn't fold them as duplicates. Rename in admin to make them indexable.
+    if (!(await isIndexableVideoTitle(mediaItem.title))) {
+      meta.robots = "noindex, follow";
+    }
+    return meta;
   } catch {
     return { title: { absolute: "Model Video | VIXN" } };
   }
@@ -84,14 +91,15 @@ export default async function ModelVideoPage({ params }: Props) {
   ]);
 
   if (!model) {
-    notFound();
+    return redirectRenamedModelOr404(slug, `/video/${mediaId}`);
   }
 
   const allVideos = (model.media || []).filter((m: any) => m.type === "video");
   const currentIndex = findVideoIndex(allVideos, mediaId);
 
   if (currentIndex === -1) {
-    notFound();
+    // Media was removed/re-imported: 301 to the best remaining page instead of a 404.
+    redirectMissingMedia(model as any, "video", mediaId);
   }
 
   const currentVideo = allVideos[currentIndex];

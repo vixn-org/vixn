@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { after } from "next/server";
+import { autofillHubIntros } from "@/lib/hub-intro-autofill";
 import { revalidateModelContent } from "@/lib/revalidate";
 import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
@@ -31,7 +33,13 @@ export async function POST(
 
     let currentOrder = model.media.length;
     for (const item of rawItems) {
-      if (!item || !item.url) continue;
+      if (!item || typeof item.url !== "string") continue;
+      item.url = item.url.trim();
+      // Only real http(s) media URLs (blocks blank, javascript:, data: and typos).
+      if (!/^https?:\/\//i.test(item.url)) continue;
+      if (typeof item.thumbnail === "string" && item.thumbnail.trim() && !/^https?:\/\//i.test(item.thumbnail.trim())) {
+        item.thumbnail = "";
+      }
 
       let keywords: string[] = [];
       if (Array.isArray(item.keywords)) {
@@ -64,6 +72,7 @@ export async function POST(
 
     await model.save();
     revalidateModelContent(model.slug);
+    if (model.status === "published") after(() => autofillHubIntros(String(model._id)));
 
     return NextResponse.json({ model, count: rawItems.length }, { status: 201 });
   } catch (error) {

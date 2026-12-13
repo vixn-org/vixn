@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import connectDBForParams from "@/lib/db";
@@ -16,6 +15,7 @@ import HeaderSearch from "@/components/public/header-search";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
 import PublicFooter from "@/components/public/footer";
 import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, CheckCircleRounded as CheckCircleRoundedIcon, CalendarMonthRounded as CalendarMonthRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, AutoAwesomeRounded as AutoAwesomeRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, PublicRounded as PublicRoundedIcon, EmojiEventsRounded as EmojiEventsRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, PlayCircleFilledRounded as PlayCircleFilledRoundedIcon, CollectionsRounded as CollectionsRoundedIcon } from "@/components/public/icons";
+import { redirectRenamedModelOr404 } from "@/lib/redirects";
 
 
 interface Props {
@@ -132,7 +132,7 @@ export default async function ModelPage({ params }: Props) {
   }
 
   if (!model) {
-    notFound();
+    return redirectRenamedModelOr404(slug);
   }
 
   const { personSchema, imageGallerySchema, breadcrumbSchema } =

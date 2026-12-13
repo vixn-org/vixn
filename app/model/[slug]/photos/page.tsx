@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import connectDB from "@/lib/db";
@@ -13,6 +12,8 @@ import HeaderSearch from "@/components/public/header-search";
 import PublicMuiThemeProvider from "@/components/public/public-mui-theme-provider";
 import PublicFooter from "@/components/public/footer";
 import { HomeRounded as HomeRoundedIcon, ChevronRightRounded as ChevronRightRoundedIcon, ArrowBackRounded as ArrowBackRoundedIcon, PhotoCameraRounded as PhotoCameraRoundedIcon, VideocamRounded as VideocamRoundedIcon, ZoomOutMapRounded as ZoomOutMapRoundedIcon, WhatshotRounded as WhatshotRoundedIcon, CollectionsRounded as CollectionsRoundedIcon, KeyboardArrowDownRounded as KeyboardArrowDownRoundedIcon, LocalOfferRounded as LocalOfferRoundedIcon, ArrowForwardRounded as ArrowForwardRoundedIcon, HighQualityRounded as HighQualityRoundedIcon } from "@/components/public/icons";
+import { redirectRenamedModelOr404 } from "@/lib/redirects";
+import { buildFallbackIntro } from "@/lib/hub-intro";
 
 
 interface Props {
@@ -65,7 +66,7 @@ export default async function ModelPhotosPage({ params }: Props) {
   const [model, relatedRaw] = await Promise.all([modelPromise, relatedPromise]);
 
   if (!model) {
-    notFound();
+    return redirectRenamedModelOr404(slug, "/photos");
   }
 
   const allMedia = model.media || [];
@@ -125,6 +126,10 @@ export default async function ModelPhotosPage({ params }: Props) {
 
   const pageHeading =
     model.photosSeo?.heading || `${model.name} Photo Sets & HD Gallery`;
+
+  // Stored (AI/admin-written) intro, or a data-driven fallback so the hub is never a bare grid.
+  const hubIntro: string =
+    (model.photosSeo?.introText || "").trim() || buildFallbackIntro(model as any, "photos");
 
   return (
     <PublicMuiThemeProvider>
@@ -432,7 +437,7 @@ export default async function ModelPhotosPage({ params }: Props) {
             )}
 
             {/* Optional SEO Content Accordion */}
-            {model.photosSeo?.introText && (
+            {hubIntro && (
               <details className="group bg-[#121826]/80 backdrop-blur-xl rounded-md p-6 shadow-xl border-none transition-all [&::-webkit-details-marker]:hidden">
                 <summary className="flex items-center justify-between cursor-pointer list-none select-none gap-4">
                   <span className="text-white font-bold text-sm">
@@ -444,7 +449,7 @@ export default async function ModelPhotosPage({ params }: Props) {
                 </summary>
                 <div className="mt-4 pt-4 border-t border-white/[0.04]">
                   <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-line font-sans">
-                    {model.photosSeo.introText}
+                    {hubIntro}
                   </p>
                 </div>
               </details>

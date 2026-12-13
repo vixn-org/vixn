@@ -2,8 +2,9 @@ import connectDB from "@/lib/db";
 import Model from "@/lib/models/model";
 import BlogPost from "@/lib/models/blog";
 import SearchTag from "@/lib/models/search-tag";
-import { getMediaSlug } from "@/lib/seo";
+import { getMediaSlug, isThinModel } from "@/lib/seo";
 import { getUniqueSitemapTags } from "@/lib/sitemap-tags";
+import { getDuplicateVideoTitles, isGenericMediaTitle, mediaTitleKey } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
 import {
   MODELS_PER_CHUNK,
@@ -45,7 +46,7 @@ async function buildStaticSitemap(): Promise<string[]> {
 // ─── Model profiles + /photos + /videos hubs (with image extension) ───
 async function buildModelsSitemap(chunk: number): Promise<string[]> {
   const models = await Model.find({ status: "published", robotsDirective: { $not: /noindex/i } })
-    .select("slug updatedAt profileImage coverImage media.type media.url")
+    .select("slug updatedAt profileImage coverImage bio aboutContent media.type media.url")
     .sort({ createdAt: -1, _id: 1 })
     .skip((chunk - 1) * MODELS_PER_CHUNK)
     .limit(MODELS_PER_CHUNK)
@@ -53,6 +54,7 @@ async function buildModelsSitemap(chunk: number): Promise<string[]> {
 
   const entries: string[] = [];
   for (const m of models as any[]) {
+    if (isThinModel(m)) continue; // noindex profiles don't belong in the sitemap
     const lastmod = toIso(m.updatedAt);
     const media: { type: string; url: string }[] = m.media || [];
     const photoUrls = media.filter((x) => x.type === "photo").map((x) => x.url);
@@ -93,7 +95,13 @@ async function buildVideosSitemap(chunk: number): Promise<string[]> {
     },
   ]);
 
-  return results.map((r: any) =>
+  // Only videos whose page is indexable (unique, descriptive title).
+  const dupTitles = new Set(await getDuplicateVideoTitles().catch(() => [] as string[]));
+  const indexable = results.filter(
+    (r: any) => !isGenericMediaTitle(r.media?.title) && !dupTitles.has(mediaTitleKey(r.media?.title)),
+  );
+
+  return indexable.map((r: any) =>
     urlEntry(
       `${SITE_URL}/model/${r.slug}/video/${getMediaSlug(r.media, "video", r.mediaIndex)}`,
       toIso(r.updatedAt),

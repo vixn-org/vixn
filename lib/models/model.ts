@@ -1,6 +1,40 @@
 import mongoose, { Schema, type Document } from "mongoose";
 import { sanitizeStoredCanonical, sanitizeRobots } from "@/lib/site";
 
+// ─── Field normalisers (Mongoose setters run on create, save AND update queries) ───
+/** URL-safe slug: lowercase, hyphenated, no punctuation, no leading/trailing/double dashes. */
+export function normalizeSlug(value: unknown): string {
+  return String(value ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s_-]/g, "")
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+const trimStr = (v: unknown) => (typeof v === "string" ? v.trim() : v);
+
+/** Trim, drop empties and case-insensitive duplicates, keep first spelling. */
+function cleanList(v: unknown): unknown {
+  if (!Array.isArray(v)) return v;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of v) {
+    const t = String(item ?? "").trim();
+    const key = t.toLowerCase();
+    if (!t || seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
+/** Tags: trimmed, no empties, no case-insensitive duplicates (display casing kept; URLs are slugified). */
+const cleanTags = cleanList;
+
 export interface IMediaItem {
   _id?: string;
   type: "photo" | "video";
@@ -63,6 +97,9 @@ export interface IModel extends Document {
   featured: boolean;
   reviewed: boolean;
 
+  /** Old slugs of this model; old URLs 301-redirect to the current slug. */
+  previousSlugs: string[];
+
   // Timestamps
   createdAt: Date;
   updatedAt: Date;
@@ -75,11 +112,19 @@ const MediaItemSchema = new Schema<IMediaItem>(
       enum: ["photo", "video"],
       required: true,
     },
-    url: { type: String, required: true },
-    thumbnail: { type: String, default: "" },
-    title: { type: String, default: "" },
-    alt: { type: String, default: "" },
-    keywords: { type: [String], default: [] },
+    url: {
+      type: String,
+      required: true,
+      set: trimStr,
+      validate: {
+        validator: (v: string) => /^https?:\/\//i.test(v),
+        message: (p: { value: string }) => `Media URL must start with http:// or https:// (got "${String(p.value).slice(0, 60)}")`,
+      },
+    },
+    thumbnail: { type: String, default: "", set: trimStr },
+    title: { type: String, default: "", set: trimStr },
+    alt: { type: String, default: "", set: trimStr },
+    keywords: { type: [String], default: [], set: cleanList },
     order: { type: Number, default: 0 },
     isExternal: { type: Boolean, default: false },
   },
@@ -106,13 +151,14 @@ const ModelSchema = new Schema<IModel>(
       unique: true,
       lowercase: true,
       trim: true,
-      index: true,
+      set: normalizeSlug,
     },
+    previousSlugs: { type: [String], default: [], index: true },
 
     // Main SEO
     metaTitle: { type: String, default: "" },
     metaDescription: { type: String, default: "" },
-    metaKeywords: { type: [String], default: [] },
+    metaKeywords: { type: [String], default: [], set: cleanList },
     // Only same-site canonicals are ever stored. Scraped/external URLs (source pages,
     // image links) are dropped here so they can never reach a <link rel="canonical">.
     canonicalUrl: { type: String, default: "", set: sanitizeStoredCanonical },
@@ -140,8 +186,8 @@ const ModelSchema = new Schema<IModel>(
     media: { type: [MediaItemSchema], default: [] },
 
     // Categorization
-    tags: { type: [String], default: [] },
-    category: { type: String, default: "" },
+    tags: { type: [String], default: [], set: cleanTags },
+    category: { type: String, default: "", set: trimStr },
     country: { type: String, default: "" },
 
     // Status
@@ -172,6 +218,28 @@ function dedupeMedia<T extends { url?: string }>(items: T[] | undefined): T[] | 
   });
 }
 
+type MediaLike = { _id?: unknown; url?: string };
+
+/** Give re-submitted media (same URL, missing _id) their previous _id so photo/video URLs never change. */
+function preserveMediaIds(incoming: MediaLike[], existing: MediaLike[] | undefined) {
+  if (!existing?.length) return;
+  const byUrl = new Map(existing.filter((m) => m.url && m._id).map((m) => [String(m.url).trim(), m._id]));
+  for (const m of incoming) {
+    if (!m._id && m.url && byUrl.has(m.url.trim())) m._id = byUrl.get(m.url.trim());
+  }
+}
+
+/** Old slug list after a rename: add the old slug, never contain the current one. */
+function mergePreviousSlugs(list: unknown, oldSlug: string, newSlug: string): string[] {
+  const base = Array.isArray(list) ? list.map(String) : [];
+  return Array.from(new Set([...base, oldSlug])).filter((s) => s && s !== newSlug);
+}
+
+// Remember the slug as loaded so a rename via document.save() can be tracked.
+ModelSchema.post("init", function () {
+  this.$locals.originalSlug = this.slug;
+});
+
 ModelSchema.pre("validate", function () {
   if (this.isModified("media")) {
     const deduped = dedupeMedia(this.media as unknown as IMediaItem[]);
@@ -179,13 +247,46 @@ ModelSchema.pre("validate", function () {
       this.set("media", deduped);
     }
   }
+  const original = this.$locals.originalSlug as string | undefined;
+  if (!this.isNew && original && this.isModified("slug") && original !== this.slug) {
+    this.previousSlugs = mergePreviousSlugs(this.previousSlugs, original, this.slug);
+  }
 });
 
-ModelSchema.pre(["findOneAndUpdate", "updateOne"], function () {
+ModelSchema.pre(["findOneAndUpdate", "updateOne"], async function () {
   const update = this.getUpdate() as Record<string, any> | null;
   if (!update) return;
   const target = update.$set ?? update;
+
+  // Never let a client overwrite identity/timestamps through a blanket $set of the whole document.
+  delete target._id;
+  delete target.createdAt;
+  delete target.__v;
+
   if (Array.isArray(target.media)) target.media = dedupeMedia(target.media);
+
+  const touchesSlug = typeof target.slug === "string";
+  const touchesMedia = Array.isArray(target.media);
+  if (!touchesSlug && !touchesMedia) return;
+
+  const existing = await this.model
+    .findOne(this.getQuery())
+    .select("slug previousSlugs media._id media.url")
+    .lean<{ slug: string; previousSlugs?: string[]; media?: MediaLike[] }>();
+  if (!existing) return;
+
+  if (touchesMedia) preserveMediaIds(target.media, existing.media);
+
+  if (touchesSlug) {
+    const newSlug = normalizeSlug(target.slug);
+    if (newSlug && newSlug !== existing.slug) {
+      target.previousSlugs = mergePreviousSlugs(
+        target.previousSlugs ?? existing.previousSlugs,
+        existing.slug,
+        newSlug,
+      );
+    }
+  }
 });
 
 // Performance Indexes

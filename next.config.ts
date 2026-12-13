@@ -34,6 +34,13 @@ const nextConfig: NextConfig = {
         destination: "/models",
         permanent: true,
       },
+      {
+        // Legacy homepage search URLs (old SearchAction template) -> real search page.
+        source: "/",
+        has: [{ type: "query", key: "search", value: "(?<q>.+)" }],
+        destination: "/search?q=:q",
+        permanent: true,
+      },
     ];
   },
 };

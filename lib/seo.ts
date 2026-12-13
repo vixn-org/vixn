@@ -104,6 +104,20 @@ export function formatSeoDescription(
   return text;
 }
 
+/** Minimum text (bio + about) for a model with no media to still be indexable. */
+export const THIN_MODEL_MIN_TEXT = 300;
+
+/** A profile with no media and almost no text adds no value to search results. */
+export function isThinModel(model: {
+  media?: unknown[];
+  bio?: string;
+  aboutContent?: string;
+}): boolean {
+  const mediaCount = Array.isArray(model.media) ? model.media.length : 0;
+  const textLen = `${model.bio || ""}${model.aboutContent || ""}`.trim().length;
+  return mediaCount === 0 && textLen < THIN_MODEL_MIN_TEXT;
+}
+
 export function generateModelMetadata(model: IModel): Metadata {
   const rawTitle = model.metaTitle || `${model.name} - Photos & Videos`;
   const title = formatSeoTitle(rawTitle);
@@ -114,7 +128,9 @@ export function generateModelMetadata(model: IModel): Metadata {
   const url = `${SITE_URL}/model/${model.slug}`;
   const ogImage = model.ogImage || model.profileImage || "";
 
-  const robots = sanitizeRobots(model.robotsDirective);
+  // Quality gate: an empty profile (no media, almost no text) is thin content —
+  // visible to users, but kept out of the index until it has real content.
+  const robots = isThinModel(model) ? "noindex, follow" : sanitizeRobots(model.robotsDirective);
 
   const nameParts = (model.name || "").trim().split(/\s+/);
   const firstName = nameParts[0] || "";
@@ -265,7 +281,8 @@ export function generateModelPhotosMetadata(model: any): Metadata {
 
   const url = `${SITE_URL}/model/${model.slug}/photos`;
   const ogImage = model.ogImage || model.coverImage || model.profileImage || "";
-  const robots = sanitizeRobots(model.robotsDirective);
+  // An empty hub (no photos) is a thin page.
+  const robots = photoCount === 0 ? "noindex, follow" : sanitizeRobots(model.robotsDirective);
 
   const keywords =
     custom?.metaKeywords && custom.metaKeywords.length > 0
@@ -397,7 +414,8 @@ export function generateModelVideosMetadata(model: any): Metadata {
   const firstVideo = model.media?.find((m: any) => m.type === "video");
   const ogImage =
     firstVideo?.thumbnail || model.coverImage || model.profileImage || "";
-  const robots = sanitizeRobots(model.robotsDirective);
+  // An empty hub (no videos) is a thin page.
+  const robots = videoCount === 0 ? "noindex, follow" : sanitizeRobots(model.robotsDirective);
 
   const keywords =
     custom?.metaKeywords && custom.metaKeywords.length > 0

@@ -11,10 +11,8 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/admin/",
           "/api/",
-          // Block search query URLs — these are just filtered homepage views,
-          // not unique content. Google was indexing the SearchAction template
-          // URL (?search={search_term_string}) as a real page.
-          "/?search=",
+          // "/?search=" is no longer blocked: it 301-redirects to /search?q=,
+          // and Google must be able to crawl it to see (and follow) the redirect.
         ],
       },
     ],

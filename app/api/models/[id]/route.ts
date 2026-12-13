@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { dbErrorResponse } from "@/lib/api-errors";
+import { after } from "next/server";
+import { autofillHubIntros } from "@/lib/hub-intro-autofill";
 import { revalidateModelContent } from "@/lib/revalidate";
 import { revalidatePath } from "next/cache";
 import connectDB from "@/lib/db";
-import Model from "@/lib/models/model";
+import Model, { normalizeSlug } from "@/lib/models/model";
 import { auth } from "@/lib/auth";
 import { triggerIndexingPipeline, buildModelAffectedUrls } from "@/lib/indexing";
 
@@ -45,10 +48,14 @@ export async function PUT(
 
     // Check for slug uniqueness if slug is being changed
     if (body.slug) {
+      body.slug = normalizeSlug(body.slug);
+      if (!body.slug) {
+        return NextResponse.json({ error: "Slug cannot be empty" }, { status: 400 });
+      }
       const existing = await Model.findOne({
-        slug: body.slug,
+        $or: [{ slug: body.slug }, { previousSlugs: body.slug }],
         _id: { $ne: id },
-      });
+      }).select("_id");
       if (existing) {
         return NextResponse.json(
           { error: "A model with this slug already exists" },
@@ -184,6 +191,9 @@ export async function PUT(
     // Refresh cached public pages right away (covers edits, publish and unpublish).
     revalidateModelContent(model.slug);
 
+    // After the response is sent: write missing hub intros for published models.
+    if (model.status === "published") after(() => autofillHubIntros(String(model._id)));
+
     // Trigger auto-indexing pipeline for published models (non-blocking)
     if (model.status === "published") {
       const affectedUrls = buildModelAffectedUrls(model.slug);
@@ -204,10 +214,7 @@ export async function PUT(
     return NextResponse.json({ model });
   } catch (error) {
     console.error("PUT /api/models/[id] error:", error);
-    return NextResponse.json(
-      { error: "Failed to update model" },
-      { status: 500 }
-    );
+    return dbErrorResponse(error, "Failed to update model");
   }
 }
 

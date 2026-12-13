@@ -111,3 +111,57 @@ export const getPopularModelLinks = unstable_cache(
   ["popular-model-links-v1"],
   { revalidate: 3600, tags: ["models"] }
 );
+
+/**
+ * If `slug` is an OLD slug of a published model (renamed in admin), return the
+ * current slug so the caller can 301-redirect instead of serving a 404.
+ */
+export const findRenamedModelSlug = cache(async (slug: string): Promise<string | null> => {
+  if (!slug) return null;
+  await connectDB();
+  const clean = decodeURIComponent(slug).toLowerCase().trim();
+  const hit = await Model.findOne({ previousSlugs: clean, status: "published" })
+    .select("slug")
+    .lean<{ slug: string }>();
+  return hit?.slug && hit.slug !== clean ? hit.slug : null;
+});
+
+/** Normalised key for comparing media titles. */
+export function mediaTitleKey(title: unknown): string {
+  return String(title ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Titles like "Video 3", "Clip #12" or empty — no unique search value on their own. */
+export function isGenericMediaTitle(title: unknown): boolean {
+  const t = mediaTitleKey(title);
+  return !t || /(video|clip|photo|pic|image)\s*#?\d+$/.test(t);
+}
+
+/**
+ * Video titles used by more than one published video, site-wide. Pages with these
+ * titles are near-duplicates in Google's eyes, so they are kept out of the index
+ * (still crawlable) until given a unique title in the admin.
+ */
+export const getDuplicateVideoTitles = unstable_cache(
+  async (): Promise<string[]> => {
+    await connectDB();
+    const rows = await Model.aggregate([
+      { $match: { status: "published" } },
+      { $project: { media: 1 } },
+      { $unwind: "$media" },
+      { $match: { "media.type": "video" } },
+      { $group: { _id: { $toLower: { $trim: { input: { $ifNull: ["$media.title", ""] } } } }, c: { $sum: 1 } } },
+      { $match: { c: { $gt: 1 }, _id: { $ne: "" } } },
+    ]);
+    return rows.map((r: { _id: string }) => r._id.replace(/\s+/g, " "));
+  },
+  ["duplicate-video-titles-v1"],
+  { revalidate: 3600, tags: ["models"] }
+);
+
+/** Should this video page be indexed? (unique, descriptive title) */
+export async function isIndexableVideoTitle(title: unknown): Promise<boolean> {
+  if (isGenericMediaTitle(title)) return false;
+  const dups = await getDuplicateVideoTitles().catch(() => [] as string[]);
+  return !dups.includes(mediaTitleKey(title));
+}

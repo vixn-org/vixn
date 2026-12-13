@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { dbErrorResponse } from "@/lib/api-errors";
+import { after } from "next/server";
+import { autofillHubIntros } from "@/lib/hub-intro-autofill";
 import { revalidateModelContent } from "@/lib/revalidate";
 import { revalidatePath } from "next/cache";
 import connectDB from "@/lib/db";
-import Model from "@/lib/models/model";
+import Model, { normalizeSlug } from "@/lib/models/model";
 import { auth } from "@/lib/auth";
 import {
   triggerIndexingPipeline,
@@ -106,8 +109,15 @@ export async function POST(request: Request) {
     await connectDB();
     const body = await request.json();
 
-    // Check for duplicate slug
-    const existing = await Model.findOne({ slug: body.slug });
+    // Normalise the slug exactly like the schema does, then check both current and
+    // old (renamed) slugs so a new model can never hijack another model's URLs.
+    body.slug = normalizeSlug(body.slug || body.name);
+    if (!body.slug) {
+      return NextResponse.json({ error: "Slug (or name) is required" }, { status: 400 });
+    }
+    const existing = await Model.findOne({
+      $or: [{ slug: body.slug }, { previousSlugs: body.slug }],
+    }).select("_id");
     if (existing) {
       return NextResponse.json(
         { error: "A model with this slug already exists" },
@@ -255,6 +265,7 @@ export async function POST(request: Request) {
 
     const model = await Model.create(body);
     revalidateModelContent(model.slug);
+    if (model.status === "published") after(() => autofillHubIntros(String(model._id)));
 
     // Trigger auto-indexing pipeline for published models (non-blocking)
     if (model.status === "published") {
@@ -277,9 +288,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ model }, { status: 201 });
   } catch (error) {
     console.error("POST /api/models error:", error);
-    return NextResponse.json(
-      { error: "Failed to create model" },
-      { status: 500 },
-    );
+    return dbErrorResponse(error, "Failed to create model");
   }
 }
