@@ -1,0 +1,9 @@
+[build]
+  command = "npm run build"
+
+[build.environment]
+  # Server bundles and caches in build output legitimately contain runtime env values
+  # (they are never served to browsers). Skip scanning these generated paths only.
+  SECRETS_SCAN_OMIT_PATHS = ".netlify/**,.next/**"
+  # Public by design (embedded in client JS)
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,NEXT_PUBLIC_SITE_URL,NEXT_PUBLIC_SITE_NAME,NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,NEXT_PUBLIC_YANDEX_VERIFICATION"
