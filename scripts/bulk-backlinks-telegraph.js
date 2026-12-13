@@ -26,9 +26,8 @@ if (fs.existsSync(envPath)) {
   });
 }
 
-const MONGODB_URI =
-  process.env.MONGODB_URI ||
-  "mongodb+srv://akarshrajput01_db_user:cNcbH9btRGynVZF0@cluster0.gggdgbp.mongodb.net/vixn?retryWrites=true&w=majority&appName=Cluster0";
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!MONGODB_URI) throw new Error("MONGODB_URI is not set");
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vixn.fun";
 
