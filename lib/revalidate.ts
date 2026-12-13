@@ -10,6 +10,7 @@ export function revalidateModelContent(slug?: string | null) {
     ["/models", undefined],
     ["/tag", "layout"],
     ["/search", undefined],
+    ["/rankings", "layout"],
     ["/sitemap.xml", undefined],
     ["/sitemaps/[id]", "page"],
   ];

@@ -6,6 +6,7 @@ import { getMediaSlug, isThinModel } from "@/lib/seo";
 import { getUniqueSitemapTags } from "@/lib/sitemap-tags";
 import { getDuplicateVideoTitles, isGenericMediaTitle, mediaTitleKey } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
+import { getRankingCountries } from "@/lib/rankings";
 import {
   MODELS_PER_CHUNK,
   URL_CHUNK_SIZE,
@@ -30,6 +31,12 @@ async function buildStaticSitemap(): Promise<string[]> {
     urlEntry(SITE_URL, contentLastmod, [`${SITE_URL}/logo.jpg`]),
     urlEntry(`${SITE_URL}/models`, contentLastmod),
     urlEntry(`${SITE_URL}/tag`, contentLastmod),
+    urlEntry(`${SITE_URL}/rankings`, contentLastmod),
+    urlEntry(`${SITE_URL}/rankings/top-creators`, contentLastmod),
+    ...(await getRankingCountries().catch(() => [])).map((c) =>
+      urlEntry(`${SITE_URL}/rankings/country/${c.slug}`, contentLastmod),
+    ),
+    urlEntry(`${SITE_URL}/link-to-us`),
     urlEntry(`${SITE_URL}/blog`, toIso(latestBlog?.updatedAt)),
     // Legal/info pages: no lastmod rather than a fake one.
     urlEntry(`${SITE_URL}/faq`),

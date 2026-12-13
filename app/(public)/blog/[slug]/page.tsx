@@ -38,6 +38,45 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
+/**
+ * Inline markdown: [text](url) links and **bold**. Internal links ("/...") use
+ * next/link so blog posts pass link equity to model, tag and ranking pages;
+ * external links open in a new tab with rel="nofollow noopener".
+ */
+function renderInline(text: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  const re = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let i = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[1] !== undefined) {
+      const href = m[2];
+      out.push(
+        href.startsWith("/") ? (
+          <Link key={`l${i++}`} href={href} className="text-rose-400 hover:text-rose-300 underline underline-offset-2">
+            {m[1]}
+          </Link>
+        ) : (
+          <a key={`l${i++}`} href={href} target="_blank" rel="nofollow noopener noreferrer" className="text-rose-400 hover:text-rose-300 underline underline-offset-2">
+            {m[1]}
+          </a>
+        ),
+      );
+    } else {
+      out.push(
+        <strong key={`b${i++}`} className="text-white font-semibold">
+          {m[3]}
+        </strong>,
+      );
+    }
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
   await connectDB();
@@ -130,7 +169,7 @@ export default async function BlogPostPage({ params }: Props) {
             key={idx}
             className="border-none bg-white/[0.04] rounded-2xl p-5 sm:p-6 my-6 text-slate-200 italic font-serif text-base leading-relaxed shadow-md"
           >
-            {quoteText}
+            {renderInline(quoteText)}
           </blockquote>
         );
       }
@@ -142,7 +181,7 @@ export default async function BlogPostPage({ params }: Props) {
           <ul key={idx} className="list-disc list-inside space-y-2 my-4 text-slate-300 text-sm sm:text-base leading-relaxed pl-2">
             {items.map((item, i) => (
               <li key={i} className="pl-1">
-                {item}
+                {renderInline(item)}
               </li>
             ))}
           </ul>
@@ -175,7 +214,7 @@ export default async function BlogPostPage({ params }: Props) {
       // Regular Paragraph
       return (
         <p key={idx} className="text-slate-300 text-sm sm:text-base leading-relaxed mb-4">
-          {trimmed}
+          {renderInline(trimmed)}
         </p>
       );
     });

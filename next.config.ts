@@ -25,6 +25,14 @@ const nextConfig: NextConfig = {
         source: "/:file(logo.jpg|favicon.ico|icon-.*\\.png|apple-touch-icon.png|site.webmanifest)",
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
+      {
+        // Partner banners are hot-linked from other sites: cache hard, allow cross-origin use.
+        source: "/banners/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+        ],
+      },
     ];
   },
   async redirects() {

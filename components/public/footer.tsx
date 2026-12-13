@@ -63,6 +63,22 @@ export default async function PublicFooter() {
               </li>
               <li>
                 <Link
+                  href="/rankings/top-creators"
+                  className="hover:text-rose-400 transition-colors font-semibold text-rose-400"
+                >
+                  Top 50 Creators
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/rankings"
+                  className="hover:text-rose-400 transition-colors"
+                >
+                  Rankings by Country
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/tag"
                   className="hover:text-rose-400 transition-colors"
                 >
@@ -222,6 +238,10 @@ export default async function PublicFooter() {
         <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 border-t border-white/[0.04]">
           <p>© {new Date().getFullYear()} VIXN.fun. All rights reserved. Strictly 18+ Adult Entertainment.</p>
           <div className="flex flex-wrap items-center gap-4">
+            <Link href="/link-to-us" className="hover:text-rose-400 transition-colors">
+              Link to Us
+            </Link>
+            <span>•</span>
             <Link href="/sitemap.xml" className="hover:text-rose-400 transition-colors">
               XML Sitemap
             </Link>

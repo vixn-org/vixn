@@ -48,6 +48,12 @@ export default function PublicLayout({
                 <span>Tags</span>
               </Link>
               <Link
+                href="/rankings"
+                className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors border-none"
+              >
+                <span>Rankings</span>
+              </Link>
+              <Link
                 href="/blog"
                 className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors border-none"
               >
