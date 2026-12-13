@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import PopunderAds from "@/components/public/popunder-ads";
 import FloatingBanner from "@/components/public/floating-banner";
+import AnalyticsBeacon from "@/components/public/analytics-beacon";
 import { generateWebsiteJsonLd, generateOrganizationJsonLd } from "@/lib/seo";
 import "./globals.css";
 import { SITE_URL } from "@/lib/site";
@@ -127,6 +128,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <FloatingBanner />
         <PopunderAds />
+        <AnalyticsBeacon />
       </body>
     </html>
   );

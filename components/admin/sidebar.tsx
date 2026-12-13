@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/tooltip";
 import {
   LayoutDashboard,
+  Activity,
   Users,
   LogOut,
   ChevronLeft,
@@ -33,6 +34,12 @@ const allNavItems = [
     title: "Dashboard",
     href: "/admin",
     icon: LayoutDashboard,
+    adminOnly: true,
+  },
+  {
+    title: "Analytics",
+    href: "/admin/analytics",
+    icon: Activity,
     adminOnly: true,
   },
   {
